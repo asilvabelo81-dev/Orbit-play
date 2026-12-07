@@ -3222,3 +3222,443 @@
   </script>
 </body>
 </html>
+
+package com.orbit.play
+
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import coil.compose.AsyncImage
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+// --- TEMA E CORES ---
+val OrbitBlack = Color(0xFF0B0B0B)
+val OrbitDarkGray = Color(0xFF141414)
+val OrbitRed = Color(0xFFE50914)
+val OrbitWhite = Color(0xFFFFFFFF)
+
+@Composable
+fun OrbitPlayTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = OrbitRed,
+            onPrimary = OrbitWhite,
+            background = OrbitBlack,
+            onBackground = OrbitWhite,
+            surface = OrbitDarkGray,
+            onSurface = OrbitWhite
+        ),
+        content = content
+    )
+}
+
+// --- MODELOS DE DADOS ---
+data class Episode(
+    val id: String,
+    val title: String,
+    val duration: String,
+    val description: String,
+    val videoUrl: String,
+    val thumbnail: String
+)
+
+data class Season(
+    val seasonNumber: Int,
+    val episodes: List<Episode>
+)
+
+data class VideoItem(
+    val id: String,
+    val title: String,
+    val synopsis: String,
+    val posterUrl: String,
+    val bannerUrl: String,
+    val ageRating: String,
+    val category: String,
+    val isOriginal: Boolean,
+    val seasons: List<Season> = emptyList()
+)
+
+// --- REPOSITÓRIO E DATASTORE ---
+private val android.content.Context.dataStore by preferencesDataStore(name = "orbit_play_prefs")
+
+class FavoritesManager(private val context: android.content.Context) {
+    companion object {
+        private val FAVORITES_KEY = stringSetPreferencesKey("favorite_ids")
+    }
+
+    val favoritesFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        prefs[FAVORITES_KEY] ?: emptySet()
+    }
+
+    suspend fun toggleFavorite(videoId: String) {
+        context.dataStore.edit { prefs ->
+            val current = prefs[FAVORITES_KEY] ?: emptySet()
+            prefs[FAVORITES_KEY] = if (current.contains(videoId)) {
+                current - videoId
+            } else {
+                current + videoId
+            }
+        }
+    }
+}
+
+object OrbitRepository {
+    private val catalog = mutableListOf(
+        VideoItem(
+            id = "entre_nos",
+            title = "ENTRE NÓS",
+            synopsis = "Uma série adolescente intensa que explora segredos, amizades complexas e os mistérios que cercam um grupo de jovens em uma cidade costeira.",
+            posterUrl = "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=500",
+            bannerUrl = "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=1000",
+            ageRating = "+16",
+            category = "Séries originais ORBIT",
+            isOriginal = true,
+            seasons = listOf(
+                Season(
+                    seasonNumber = 1,
+                    episodes = listOf(
+                        Episode(
+                            id = "en_s1_e1",
+                            title = "Episódio 1: O Início do Fim",
+                            duration = "45 min",
+                            description = "Um segredo revelado na primeira festa do ano muda a dinâmica entre os amigos para sempre.",
+                            videoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+                            thumbnail = "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=300"
+                        ),
+                        Episode(
+                            id = "en_s1_e2",
+                            title = "Episódio 2: Consequências",
+                            duration = "42 min",
+                            description = "As investigações começam e nem todos estão dizendo a verdade.",
+                            videoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+                            thumbnail = "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=300"
+                        )
+                    )
+                )
+            )
+        ),
+        VideoItem(
+            id = "o_destino",
+            title = "O DESTINO",
+            synopsis = "Nova produção original da ORBIT STUDIOS. Em um futuro próximo, escolhas críticas determinam a sobrevivência da humanidade em uma jornada eletrizante.",
+            posterUrl = "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=500",
+            bannerUrl = "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=1000",
+            ageRating = "+14",
+            category = "Séries originais ORBIT",
+            isOriginal = true,
+            seasons = listOf(
+                Season(
+                    seasonNumber = 1,
+                    episodes = listOf(
+                        Episode(
+                            id = "od_s1_e1",
+                            title = "Episódio 1: O Chamado",
+                            duration = "50 min",
+                            description = "Sinais misteriosos vindos do espaço profundo alteram o eixo de decisões globais.",
+                            videoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
+                            thumbnail = "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=300"
+                        )
+                    )
+                )
+            )
+        ),
+        VideoItem(
+            id = "cyber_pulse",
+            title = "CYBER PULSE",
+            synopsis = "Ação alucinante em um cenário neon underground.",
+            posterUrl = "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=500",
+            bannerUrl = "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1000",
+            ageRating = "+18",
+            category = "Em alta",
+            isOriginal = false,
+            seasons = listOf(
+                Season(
+                    seasonNumber = 1,
+                    episodes = listOf(
+                        Episode(
+                            id = "cp_s1_e1",
+                            title = "Episódio 1: Conexão Perdida",
+                            duration = "48 min",
+                            description = "Um hacker descobre uma falha no sistema central da cidade.",
+                            videoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+                            thumbnail = "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=300"
+                        )
+                    )
+                )
+            )
+        )
+    )
+
+    fun getCatalog(): List<VideoItem> = catalog.toList()
+
+    fun addVideo(video: VideoItem) {
+        catalog.add(0, video)
+    }
+}
+
+// --- COMPONENTES VISUAIS ---
+@Composable
+fun OrbitTopLogo() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = "ORBIT", color = OrbitRed, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(text = "PLAY", color = OrbitWhite, fontSize = 24.sp, fontWeight = FontWeight.Light, letterSpacing = 2.sp)
+    }
+}
+
+@Composable
+fun PosterCard(video: VideoItem, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .width(130.dp)
+            .height(190.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.DarkGray)
+            .clickable { onClick() }
+    ) {
+        AsyncImage(model = video.posterUrl, contentDescription = video.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (video.isOriginal) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .background(OrbitRed, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            ) {
+                Text(text = "ORBIT", color = OrbitWhite, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+fun CategorySection(title: String, videos: List<VideoItem>, onVideoClick: (VideoItem) -> Unit) {
+    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+        Text(text = title, color = OrbitWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(videos) { video ->
+                PosterCard(video = video, onClick = { onVideoClick(video) })
+            }
+        }
+    }
+}
+
+// --- TELAS ---
+@Composable
+fun HomeScreen(
+    catalog: List<VideoItem>,
+    favoriteIds: Set<String>,
+    onToggleFavorite: (String) -> Unit,
+    onPlayVideo: (VideoItem) -> Unit,
+    onSelectVideo: (VideoItem) -> Unit
+) {
+    val featuredVideo = catalog.firstOrNull() ?: return
+    val isFavorite = favoriteIds.contains(featuredVideo.id)
+
+    Column(modifier = Modifier.fillMaxSize().background(OrbitBlack).verticalScroll(rememberScrollState())) {
+        Box(modifier = Modifier.fillMaxWidth().height(460.dp)) {
+            AsyncImage(model = featuredVideo.bannerUrl, contentDescription = featuredVideo.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Box(
+                modifier = Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(colors = listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent, OrbitBlack))
+                )
+            )
+            OrbitTopLogo()
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(text = "ORIGINAL ORBIT STUDIOS", color = OrbitRed, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text(text = featuredVideo.title, color = OrbitWhite, fontSize = 32.sp, fontWeight = FontWeight.Black)
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { onPlayVideo(featuredVideo) }, colors = ButtonDefaults.buttonColors(containerColor = OrbitWhite), shape = RoundedCornerShape(6.dp)) {
+                        Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null, tint = Color.Black)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("ASSISTIR", color = Color.Black, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(onClick = { onToggleFavorite(featuredVideo.id) }, shape = RoundedCornerShape(6.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = OrbitWhite)) {
+                        Icon(imageVector = if (isFavorite) Icons.Default.Check else Icons.Default.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("MINHA LISTA", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        CategorySection(title = "Séries originais ORBIT", videos = catalog.filter { it.isOriginal }, onVideoClick = onSelectVideo)
+        CategorySection(title = "Em alta", videos = catalog, onVideoClick = onSelectVideo)
+        CategorySection(title = "Lançamentos", videos = catalog.reversed(), onVideoClick = onSelectVideo)
+        Spacer(modifier = Modifier.height(80.dp))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SearchScreen(catalog: List<VideoItem>, onSelectVideo: (VideoItem) -> Unit) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredList = catalog.filter {
+        it.title.contains(searchQuery, ignoreCase = true) || it.category.contains(searchQuery, ignoreCase = true)
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(OrbitBlack).padding(16.dp)) {
+        Spacer(modifier = Modifier.height(24.dp))
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text("Buscar filmes, séries, categorias...", color = Color.Gray) },
+            leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = OrbitWhite) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(8.dp),
+            colors = TextFieldDefaults.outlinedTextFieldColors(
+                focusedBorderColor = OrbitWhite,
+                unfocusedBorderColor = Color.DarkGray,
+                cursorColor = OrbitWhite
+            ),
+            singleLine = true
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(filteredList) { video ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onSelectVideo(video) }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AsyncImage(model = video.posterUrl, contentDescription = video.title, contentScale = ContentScale.Crop, modifier = Modifier.width(80.dp).height(110.dp).clip(RoundedCornerShape(6.dp)))
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(text = video.title, color = OrbitWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(text = video.category, color = Color.Gray, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WatchlistScreen(catalog: List<VideoItem>, favoriteIds: Set<String>, onSelectVideo: (VideoItem) -> Unit) {
+    val favoriteVideos = catalog.filter { favoriteIds.contains(it.id) }
+
+    Column(modifier = Modifier.fillMaxSize().background(OrbitBlack).padding(16.dp)) {
+        Spacer(modifier = Modifier.height(24.dp))
+        Text(text = "Minha Lista", color = OrbitWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(16.dp))
+        if (favoriteVideos.isEmpty()) {
+            Text(text = "Sua lista está vazia. Adicione produções para assistir depois.", color = Color.Gray, fontSize = 14.sp)
+        } else {
+            LazyVerticalGrid(columns = GridCells.Fixed(3), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(favoriteVideos) { video ->
+                    PosterCard(video = video, onClick = { onSelectVideo(video) })
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(isAdminLoggedIn: Boolean, onAdminLoginSuccess: () -> Unit, onOpenAdminPanel: () -> Unit, onLogout: () -> Unit) {
+    var emailInput by remember { mutableStateOf("") }
+    var passwordInput by remember { mutableStateOf("") }
+    var loginError by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize().background(OrbitBlack).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(modifier = Modifier.height(40.dp))
+        Box(modifier = Modifier.size(80.dp).clip(CircleShape).background(OrbitRed), contentAlignment = Alignment.Center) {
+            Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = OrbitWhite, modifier = Modifier.size(40.dp))
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(text = if (isAdminLoggedIn) "Administrador ORBIT" else "Usuário Orbit", color = OrbitWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(text = if (isAdminLoggedIn) "Acesso Autorizado • Painel Privado" else "Plano Gratuito • ORBIT STUDIOS", color = Color.Gray, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(30.dp))
+
+        if (isAdminLoggedIn) {
+            Button(
+                onClick = onOpenAdminPanel,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = OrbitRed)
+            ) {
+                Icon(imageVector = Icons.Default.AdminPanelSettings, contentDescription = null, tint = OrbitWhite)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("ABRIR PAINEL ADMINISTRATIVO", color = OrbitWhite, fontWeight = FontWeight.Bold)
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = onLogout,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = OrbitWhite)
+            ) {
+                Text("Sair da Conta de Administrador")
+            }
+        } else {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = OrbitDarkGray)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(text = "Área Restrita (Administrador)", color = OrbitWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = emailInput,
+                        onValueChange = { emailInput = it },
+                        placeholder = { Text("E-mail do Administrador", color = Color.Gray) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = passwordInput,
+                        onValueChange = { passwordInput = it },
+                        placeholder = { Text("Senha", color = Color.Gray) },
+                        visualTransformation = Pas
