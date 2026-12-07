@@ -3662,3 +3662,582 @@ fun ProfileScreen(isAdminLoggedIn: Boolean, onAdminLoginSuccess: () -> Unit, onO
                         onValueChange = { passwordInput = it },
                         placeholder = { Text("Senha", color = Color.Gray) },
                         visualTransformation = Pas
+  <!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ORBIT PLAY — ORBIT STUDIOS</title>
+    <!-- Firebase App (Core) SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        :root {
+            --orbit-black: #0b0b0b;
+            --orbit-dark: #141414;
+            --orbit-red: #e50914;
+            --orbit-white: #ffffff;
+            --orbit-gray: #808080;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--orbit-black);
+            color: var(--orbit-white);
+            padding-bottom: 75px;
+        }
+
+        /* Top Bar & Logo */
+        .navbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.9), transparent);
+            z-index: 100;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            color: var(--orbit-red);
+            cursor: pointer;
+        }
+
+        .logo span {
+            color: var(--orbit-white);
+            font-weight: 300;
+        }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: var(--orbit-dark);
+            display: flex;
+            justify-content: space-around;
+            padding: 12px 0;
+            border-top: 1px solid #222;
+            z-index: 100;
+        }
+
+        .nav-item {
+            background: none;
+            border: none;
+            color: var(--orbit-gray);
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .nav-item.active {
+            color: var(--orbit-red);
+            font-weight: bold;
+        }
+
+        /* Views */
+        .view {
+            display: none;
+            padding-top: 60px;
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        /* Hero Banner */
+        .hero {
+            position: relative;
+            height: 480px;
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            align-items: flex-end;
+            padding: 20px;
+        }
+
+        .hero::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 200px;
+            background: linear-gradient(to top, var(--orbit-black), transparent);
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            text-align: center;
+        }
+
+        .badge-original {
+            color: var(--orbit-red);
+            font-weight: bold;
+            font-size: 12px;
+            letter-spacing: 1.5px;
+            margin-bottom: 6px;
+        }
+
+        .hero-title {
+            font-size: 32px;
+            font-weight: 900;
+            margin-bottom: 12px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 10px 24px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 14px;
+        }
+
+        .btn-primary {
+            background-color: var(--orbit-white);
+            color: var(--orbit-black);
+        }
+
+        .btn-secondary {
+            background-color: rgba(100,100,100,0.5);
+            color: var(--orbit-white);
+        }
+
+        .btn-danger {
+            background-color: var(--orbit-red);
+            color: var(--orbit-white);
+        }
+
+        /* Rows & Categories */
+        .section-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 20px 16px 10px 16px;
+        }
+
+        .media-row {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding: 0 16px 10px 16px;
+            scrollbar-width: none;
+        }
+
+        .media-row::-webkit-scrollbar {
+            display: none;
+        }
+
+        .poster-card {
+            min-width: 130px;
+            height: 190px;
+            background-color: var(--orbit-dark);
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: pointer;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .poster-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Search View */
+        .search-container {
+            padding: 16px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px;
+            background-color: var(--orbit-dark);
+            border: 1px solid #333;
+            border-radius: 8px;
+            color: var(--orbit-white);
+            font-size: 16px;
+            outline: none;
+        }
+
+        .search-results {
+            margin-top: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .search-item {
+            display: flex;
+            gap: 12px;
+            background-color: var(--orbit-dark);
+            padding: 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            align-items: center;
+        }
+
+        .search-item img {
+            width: 60px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 4px;
+        }
+
+        /* Detail View */
+        .detail-banner {
+            width: 100%;
+            height: 300px;
+            background-size: cover;
+            background-position: center;
+            position: relative;
+        }
+
+        .back-btn {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            background: rgba(0,0,0,0.6);
+            border: none;
+            color: var(--orbit-white);
+            padding: 8px 12px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .detail-info {
+            padding: 16px;
+        }
+
+        .episode-row {
+            display: flex;
+            gap: 12px;
+            padding: 10px 16px;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .episode-row:hover {
+            background-color: rgba(255,255,255,0.05);
+        }
+
+        .episode-thumb {
+            width: 110px;
+            height: 65px;
+            background: #222;
+            border-radius: 4px;
+            object-fit: cover;
+        }
+
+        /* Player View */
+        .player-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            z-index: 200;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .player-container video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .player-back {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 210;
+            background: rgba(0,0,0,0.5);
+            border: none;
+            color: white;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .error-message {
+            position: absolute;
+            color: white;
+            text-align: center;
+            padding: 20px;
+            display: none;
+            z-index: 205;
+        }
+
+        /* Profile & Admin */
+        .profile-container {
+            padding: 20px;
+            text-align: center;
+        }
+
+        .avatar {
+            width: 80px;
+            height: 80px;
+            background-color: var(--orbit-red);
+            border-radius: 50%;
+            margin: 20px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        .admin-form {
+            background-color: var(--orbit-dark);
+            padding: 16px;
+            border-radius: 8px;
+            text-align: left;
+            margin-top: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 4px;
+            color: var(--orbit-gray);
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 10px;
+            background-color: var(--orbit-black);
+            border: 1px solid #333;
+            color: white;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <div class="navbar">
+        <div class="logo" onclick="switchView('home')">ORBIT <span>PLAY</span></div>
+    </div>
+
+    <!-- VIEWS CONTAINER -->
+
+    <!-- HOME VIEW -->
+    <div id="view-home" class="view active">
+        <div id="hero-section" class="hero" style="background-image: url('https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=1000');">
+            <div class="hero-content">
+                <div class="badge-original">ORIGINAL ORBIT STUDIOS</div>
+                <div id="hero-title" class="hero-title">ENTRE NÓS</div>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="playFeatured()">▶ Assistir</button>
+                    <button class="btn btn-secondary" onclick="toggleWatchlistFeatured()">+ Minha Lista</button>
+                </div>
+            </div>
+        </div>
+        <div id="catalog-sections"></div>
+    </div>
+
+    <!-- SEARCH VIEW -->
+    <div id="view-search" class="view">
+        <div class="search-container">
+            <input type="text" class="search-input" id="search-box" placeholder="Buscar filmes, séries, categorias..." oninput="handleSearch(this.value)">
+            <div class="search-results" id="search-results"></div>
+        </div>
+    </div>
+
+    <!-- WATCHLIST VIEW -->
+    <div id="view-watchlist" class="view">
+        <div style="padding: 16px;">
+            <h2 style="margin-bottom: 16px;">Minha Lista</h2>
+            <div id="watchlist-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;"></div>
+        </div>
+    </div>
+
+    <!-- PROFILE / ADMIN VIEW -->
+    <div id="view-profile" class="view">
+        <div class="profile-container">
+            <div class="avatar" id="user-avatar">U</div>
+            <h3 id="user-name">Usuário Orbit</h3>
+            <p id="user-plan" style="color: var(--orbit-gray); font-size: 13px;">Plano Gratuito • ORBIT STUDIOS</p>
+            
+            <div id="auth-section" style="margin-top: 30px;">
+                <!-- Login Firebase (Exibido apenas para não autenticados) -->
+                <div class="admin-form" id="login-box">
+                    <h4>Identificação / Administrador</h4>
+                    <p style="font-size: 12px; color: var(--orbit-gray); margin-bottom: 12px;">Entre com sua conta autorizada.</p>
+                    <div class="form-group">
+                        <label>E-mail</label>
+                        <input type="email" id="auth-email" class="form-control" placeholder="usuario@email.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Senha</label>
+                        <input type="password" id="auth-pass" class="form-control" placeholder="••••••••">
+                    </div>
+                    <button class="btn btn-danger" style="width: 100%; justify-content: center;" onclick="firebaseLogin()">Entrar</button>
+                </div>
+
+                <!-- Painel Administrativo (Exibido EXCLUSIVAMENTE para administradores autenticados) -->
+                <div id="admin-panel" style="display: none; margin-top: 20px;" class="admin-form">
+                    <h4 style="color: var(--orbit-red); margin-bottom: 10px;">Painel Administrativo Restrito</h4>
+                    <p style="font-size: 12px; margin-bottom: 10px;">Cadastrar nova produção no catálogo:</p>
+                    <div class="form-group"><input type="text" id="new-title" class="form-control" placeholder="Título da Série/Filme"></div>
+                    <div class="form-group"><input type="text" id="new-synopsis" class="form-control" placeholder="Sinopse"></div>
+                    <div class="form-group"><input type="text" id="new-poster" class="form-control" placeholder="URL do Pôster/Banner"></div>
+                    <div class="form-group"><input type="text" id="new-video" class="form-control" placeholder="URL do Vídeo MP4 Válido"></div>
+                    <button class="btn btn-danger" style="width: 100%; justify-content: center;" onclick="addNewProduction()">Publicar no Catálogo</button>
+                    <button class="btn btn-secondary" style="width: 100%; justify-content: center; margin-top: 8px;" onclick="firebaseLogout()">Sair da Conta</button>
+                </div>
+
+                <!-- Painel de Usuário Comum (Exibido se logado mas não for admin) -->
+                <div id="user-panel" style="display: none; margin-top: 20px;" class="admin-form">
+                    <p style="font-size: 13px; margin-bottom: 12px; color: var(--orbit-white);">Conta conectada com sucesso.</p>
+                    <button class="btn btn-secondary" style="width: 100%; justify-content: center;" onclick="firebaseLogout()">Sair da Conta</button>
+                </div>
+            </div>
+
+            <div style="margin-top: 40px; color: var(--orbit-gray); font-size: 12px;">
+                ORBIT PLAY • Versão 1.4.0<br>Desenvolvido por ORBIT STUDIOS
+            </div>
+        </div>
+    </div>
+
+    <!-- DETAIL VIEW -->
+    <div id="view-detail" class="view">
+        <div id="detail-banner" class="detail-banner">
+            <button class="back-btn" onclick="switchView('home')">←</button>
+        </div>
+        <div class="detail-info">
+            <div id="detail-badge" class="badge-original">ORIGINAL ORBIT</div>
+            <h2 id="detail-title" style="font-size: 24px; font-weight: 900;">Título</h2>
+            <p id="detail-synopsis" style="color: #ccc; font-size: 14px; margin: 8px 0 16px 0;"></p>
+            <button class="btn btn-primary" id="detail-play-btn" onclick="playCurrentDetail()">▶ Assistir 1º Episódio</button>
+            <h3 style="margin: 20px 0 10px 0; font-size: 16px;">Temporadas e Episódios</h3>
+            <div id="detail-episodes"></div>
+        </div>
+    </div>
+
+    <!-- PLAYER VIEW -->
+    <div id="view-player" class="view" style="padding: 0;">
+        <div class="player-container">
+            <button class="player-back" onclick="closePlayer()">← Voltar</button>
+            <div id="player-error" class="error-message">
+                <h3>Vídeo indisponível para este episódio.</h3>
+                <p style="color: var(--orbit-gray); font-size: 13px; margin-top: 8px;">O link fornecido está inacessível ou o formato não é suportado.</p>
+            </div>
+            <video id="html5-video" controls autoplay playsinline style="width:100%; height:100%;">
+                Seu navegador não suporta reprodução de vídeo.
+            </video>
+        </div>
+    </div>
+
+    <!-- BOTTOM NAVIGATION -->
+    <div class="bottom-nav">
+        <button class="nav-item active" onclick="switchView('home')" id="nav-home">
+            <span>🏠</span> Início
+        </button>
+        <button class="nav-item" onclick="switchView('search')" id="nav-search">
+            <span>🔍</span> Buscar
+        </button>
+        <button class="nav-item" onclick="switchView('watchlist')" id="nav-watchlist">
+            <span>⭐</span> Minha Lista
+        </button>
+        <button class="nav-item" onclick="switchView('profile')" id="nav-profile">
+            <span>👤</span> Perfil
+        </button>
+    </div>
+
+    <script>
+        // --- CONFIGURAÇÃO FIREBASE ---
+        const firebaseConfig = {
+            apiKey: "SUA_API_KEY_DO_FIREBASE",
+            authDomain: "seu-projeto.firebaseapp.com",
+            projectId: "seu-projeto",
+            storageBucket: "seu-projeto.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "1:123456789:web:abcdef"
+        };
+
+        // Inicializar Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // E-mail autorizado como administrador do sistema
+        const ADMIN_EMAIL = "admin@orbit.com";
+
+        // --- CATÁLOGO DE DADOS INICIAL COM PRODUÇÕES ORIGINAIS ---
+        let catalog = [
+            {
+                id: 'entre_nos',
+                title: 'ENTRE NÓS',
+                synopsis: 'Uma série adolescente intensa que explora segredos, amizades complexas e os mistérios que cercam um grupo de jovens em uma cidade costeira.',
+                posterUrl: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=500',
+                bannerUrl: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=1000',
+                category: 'Séries originais ORBIT',
+                isOriginal: true,
+                seasons: [
+                    {
+                        seasonNumber: 1,
+                        episodes: [
+                            { id: 'en_1', title: 'Episódio 1: O Início do Fim', duration: '45 min', description: 'Um segredo revelado na primeira festa do ano muda a dinâmica entre os amigos.', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', thumb: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=300' },
+                            { id: 'en_2', title: 'Episódio 2: Consequências', duration: '42 min', description: 'As investigações começam e nem todos dizem a verdade.', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4', thumb: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=300' }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'o_destino',
+                title: 'O DESTINO',
+                synopsis: 'Nova produção original da ORBIT STUDIOS. Em um futuro próximo, escolhas críticas determinam a sobrevivência da humanidade.',
+                posterUrl: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=500',
+                bannerUrl: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=1000',
+                category: 'Séries originais ORBIT',
+                isOriginal: true,
+                seasons: [
+                    {
+                        seasonNumber: 1,
+                        episodes: [
+                            { id: 'od_1', title: 'Episódio 1: O Chamado', duration: '50 min', description: 'Sinais misteriosos vindos do espaço profundo alteram o eixo global.', videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4', thumb: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=300' }
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        let watchlist = JSON.parse(localStorage.getItem('orbit_
