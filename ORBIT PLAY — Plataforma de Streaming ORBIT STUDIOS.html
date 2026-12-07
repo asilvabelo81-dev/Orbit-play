@@ -5482,3 +5482,655 @@ fun ProfileScreen(isAdminLoggedIn: Boolean, onAdminLoginSuccess: () -> Unit, onO
                 <!-- Painel de Usuário Comum -->
                 <div id="user-panel" style="display: none; margin-top: 20px;" class="admin-form">
                     <p style="font-size: 13px; margi
+
+                      <!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ORBIT PLAY — ORBIT STUDIOS</title>
+    <!-- Firebase App (Core) SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        :root {
+            --orbit-black: #0b0b0b;
+            --orbit-dark: #141414;
+            --orbit-red: #e50914;
+            --orbit-white: #ffffff;
+            --orbit-gray: #808080;
+            --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--orbit-black);
+            color: var(--orbit-white);
+            padding-bottom: 75px;
+            overflow-x: hidden;
+        }
+
+        /* --- TELA DE CARREGAMENTO / SPLASH SCREEN --- */
+        #splash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--orbit-black);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+
+        .splash-logo {
+            font-size: 36px;
+            font-weight: 900;
+            letter-spacing: 4px;
+            color: var(--orbit-red);
+            animation: pulseLogo 1.5s infinite alternate;
+        }
+
+        .splash-logo span {
+            color: var(--orbit-white);
+            font-weight: 300;
+        }
+
+        .splash-loader {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(229, 9, 20, 0.2);
+            border-top: 3px solid var(--orbit-red);
+            border-radius: 50%;
+            margin-top: 20px;
+            animation: spinLoader 0.8s linear infinite;
+        }
+
+        .splash-error {
+            margin-top: 15px;
+            color: var(--orbit-gray);
+            font-size: 13px;
+            text-align: center;
+            padding: 0 20px;
+            display: none;
+        }
+
+        .splash-retry-btn {
+            margin-top: 12px;
+            padding: 8px 16px;
+            background-color: var(--orbit-red);
+            color: var(--orbit-white);
+            border: none;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            display: none;
+        }
+
+        @keyframes pulseLogo {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            100% { transform: scale(1.05); opacity: 1; }
+        }
+
+        @keyframes spinLoader {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* --- NAVBAR & LOGO --- */
+        .navbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.9), transparent);
+            z-index: 100;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            color: var(--orbit-red);
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .logo:active {
+            transform: scale(0.95);
+        }
+
+        .logo span {
+            color: var(--orbit-white);
+            font-weight: 300;
+        }
+
+        /* --- BOTTOM NAVIGATION --- */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: var(--orbit-dark);
+            display: flex;
+            justify-content: space-around;
+            padding: 12px 0;
+            border-top: 1px solid #222;
+            z-index: 100;
+        }
+
+        .nav-item {
+            background: none;
+            border: none;
+            color: var(--orbit-gray);
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            transition: var(--transition-smooth);
+        }
+
+        .nav-item span {
+            transition: transform 0.2s ease;
+        }
+
+        .nav-item.active {
+            color: var(--orbit-red);
+            font-weight: bold;
+        }
+
+        .nav-item.active span {
+            transform: translateY(-3px) scale(1.15);
+        }
+
+        /* --- VIEWS --- */
+        .view {
+            display: none;
+            opacity: 0;
+            transform: translateY(15px);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            padding-top: 60px;
+        }
+
+        .view.active {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* --- HERO BANNER --- */
+        .hero {
+            position: relative;
+            height: 480px;
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            align-items: flex-end;
+            padding: 20px;
+            animation: fadeInBanner 0.8s ease;
+        }
+
+        @keyframes fadeInBanner {
+            from { opacity: 0; transform: scale(1.02); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .hero::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 200px;
+            background: linear-gradient(to top, var(--orbit-black), transparent);
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            text-align: center;
+            animation: slideUpContent 0.6s ease 0.2s both;
+        }
+
+        @keyframes slideUpContent {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .badge-original {
+            color: var(--orbit-red);
+            font-weight: bold;
+            font-size: 12px;
+            letter-spacing: 1.5px;
+            margin-bottom: 6px;
+        }
+
+        .hero-title {
+            font-size: 32px;
+            font-weight: 900;
+            margin-bottom: 12px;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.7);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 10px 24px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 14px;
+            transition: var(--transition-smooth);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-primary {
+            background-color: var(--orbit-white);
+            color: var(--orbit-black);
+        }
+
+        .btn-secondary {
+            background-color: rgba(100,100,100,0.5);
+            color: var(--orbit-white);
+            backdrop-filter: blur(4px);
+        }
+
+        .btn-danger {
+            background-color: var(--orbit-red);
+            color: var(--orbit-white);
+        }
+
+        /* --- ROWS & PÔSTERES --- */
+        .section-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 20px 16px 10px 16px;
+        }
+
+        .media-row {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding: 0 16px 12px 16px;
+            scrollbar-width: none;
+            scroll-behavior: smooth;
+        }
+
+        .media-row::-webkit-scrollbar {
+            display: none;
+        }
+
+        .poster-card {
+            min-width: 130px;
+            height: 190px;
+            background-color: var(--orbit-dark);
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: pointer;
+            position: relative;
+            flex-shrink: 0;
+            transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.3s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .poster-card:hover {
+            transform: scale(1.05) translateY(-4px);
+            box-shadow: 0 8px 20px rgba(229, 9, 20, 0.3);
+        }
+
+        .poster-card:active {
+            transform: scale(0.98);
+        }
+
+        .poster-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.5s ease;
+        }
+
+        /* --- SEARCH VIEW --- */
+        .search-container {
+            padding: 16px;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px;
+            background-color: var(--orbit-dark);
+            border: 1px solid #333;
+            border-radius: 8px;
+            color: var(--orbit-white);
+            font-size: 16px;
+            outline: none;
+            transition: var(--transition-smooth);
+        }
+
+        .search-input:focus {
+            border-color: var(--orbit-red);
+            box-shadow: 0 0 0 2px rgba(229, 9, 20, 0.2);
+        }
+
+        .search-results {
+            margin-top: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .search-item {
+            display: flex;
+            gap: 12px;
+            background-color: var(--orbit-dark);
+            padding: 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            align-items: center;
+            transition: var(--transition-smooth);
+        }
+
+        .search-item:hover {
+            transform: translateX(4px);
+            background-color: #1f1f1f;
+        }
+
+        .search-item img {
+            width: 60px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 4px;
+        }
+
+        /* --- DETAIL VIEW --- */
+        .detail-banner {
+            width: 100%;
+            height: 300px;
+            background-size: cover;
+            background-position: center;
+            position: relative;
+        }
+
+        .back-btn {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            background: rgba(0,0,0,0.6);
+            border: none;
+            color: var(--orbit-white);
+            padding: 8px 14px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+        }
+
+        .back-btn:hover {
+            background: var(--orbit-red);
+            transform: scale(1.1);
+        }
+
+        .detail-info {
+            padding: 16px;
+        }
+
+        .episode-row {
+            display: flex;
+            gap: 12px;
+            padding: 10px 16px;
+            align-items: center;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: var(--transition-smooth);
+        }
+
+        .episode-row:hover {
+            background-color: rgba(255,255,255,0.06);
+            transform: translateX(4px);
+        }
+
+        .episode-thumb {
+            width: 110px;
+            height: 65px;
+            background: #222;
+            border-radius: 4px;
+            object-fit: cover;
+        }
+
+        /* --- PLAYER VIEW --- */
+        .player-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            z-index: 200;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .player-container video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .player-back {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 210;
+            background: rgba(0,0,0,0.6);
+            border: none;
+            color: white;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+        }
+
+        .player-back:hover {
+            background: var(--orbit-red);
+        }
+
+        .error-message {
+            position: absolute;
+            color: white;
+            text-align: center;
+            padding: 20px;
+            display: none;
+            z-index: 205;
+        }
+
+        /* --- PROFILE & ADMIN --- */
+        .profile-container {
+            padding: 20px;
+            text-align: center;
+        }
+
+        .avatar {
+            width: 80px;
+            height: 80px;
+            background-color: var(--orbit-red);
+            border-radius: 50%;
+            margin: 20px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(229, 9, 20, 0.4);
+        }
+
+        .admin-form {
+            background-color: var(--orbit-dark);
+            padding: 16px;
+            border-radius: 8px;
+            text-align: left;
+            margin-top: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 4px;
+            color: var(--orbit-gray);
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 10px;
+            background-color: var(--orbit-black);
+            border: 1px solid #333;
+            color: white;
+            border-radius: 4px;
+            transition: var(--transition-smooth);
+        }
+
+        .form-control:focus {
+            border-color: var(--orbit-red);
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(229,9,20,0.2);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TELA DE CARREGAMENTO COM PROTEÇÃO CONTRA TRAVAMENTO -->
+    <div id="splash-screen">
+        <div class="splash-logo">ORBIT <span>PLAY</span></div>
+        <div class="splash-loader" id="splash-spinner"></div>
+        <div class="splash-error" id="splash-error-text"></div>
+        <button class="splash-retry-btn" id="splash-retry-btn" onclick="initApp()">Tentar Novamente</button>
+    </div>
+
+    <!-- NAVBAR -->
+    <div class="navbar">
+        <div class="logo" onclick="switchView('home')">ORBIT <span>PLAY</span></div>
+    </div>
+
+    <!-- VIEWS -->
+    <div id="view-home" class="view active">
+        <div id="hero-section" class="hero" style="background-image: url('https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=1000');">
+            <div class="hero-content">
+                <div class="badge-original">ORIGINAL ORBIT STUDIOS</div>
+                <div id="hero-title" class="hero-title">ENTRE NÓS</div>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="playFeatured()">▶ Assistir</button>
+                    <button class="btn btn-secondary" onclick="toggleWatchlistFeatured()">+ Minha Lista</button>
+                </div>
+            </div>
+        </div>
+        <div id="catalog-sections"></div>
+    </div>
+
+    <div id="view-search" class="view">
+        <div class="search-container">
+            <input type="text" class="search-input" id="search-box" placeholder="Buscar filmes, séries, categorias..." oninput="handleSearch(this.value)">
+            <div class="search-results" id="search-results"></div>
+        </div>
+    </div>
+
+    <div id="view-watchlist" class="view">
+        <div style="padding: 16px;">
+            <h2 style="margin-bottom: 16px;">Minha Lista</h2>
+            <div id="watchlist-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;"></div>
+        </div>
+    </div>
+
+    <div id="view-profile" class="view">
+        <div class="profile-container">
+            <div class="avatar" id="user-avatar">U</div>
+            <h3 id="user-name">Usuário Orbit</h3>
+            <p id="user-plan" style="color: var(--orbit-gray); font-size: 13px;">Plano Gratuito • ORBIT STUDIOS</p>
+            
+            <div id="auth-section" style="margin-top: 30px;">
+                <div class="admin-form" id="login-box">
+                    <h4>Identificação / Administrador</h4>
+                    <p style="font-size: 12px; color: var(--orbit-gray); margin-bottom: 12px;">Entre com sua conta autorizada.</p>
+                    <div class="form-group">
+                        <label>E-mail</label>
+                        <input type="email" id="auth-email" class="form-control" placeholder="usuario@email.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Senha</label>
+                        <input type="password" id="auth-pass" class="form-control" placeholder="••••••••">
+                    </div>
+                    <button class="btn btn-danger" style="width: 100%; justify-content: center;" onclick="firebaseLogin()">Entrar</button>
+                </div>
+
+                <div id="admin-panel" style="display: none; margin-top: 20px;" class="admin-form">
+                    <h4 style="color: var(--orbit-red); margin-bottom: 10px;">Painel Administrativo Restrito</h4>
+                    <p style="font-size: 12px; margin-bottom: 10px;">Cadastrar nova produção no catálogo:</p>
+                    <div class="form-group"><input type="text" id="new-title" class="form-control" placeholder="Título da Série/Filme"></div>
+                    <div class="form-group"><input type="text" id="new-synopsis" class="form-control" placeholder="Sinopse"></div>
+                    <div class="form-group"><input type="text" id="new-poster" class="form-control" placeholder="URL do Pôster/Banner"></div>
+                    <div class="form-group"><input type="text" id="new-video" class="form-control" placeholder="URL do Vídeo MP4 Válido"></div>
+                    <button class="btn btn-danger" style="width: 100%; justify-content: center;" onclick="addNewProduction()">Publicar no Catálogo</button>
+                    <button class="btn btn-secondary" style="width: 100%; justify-content: center; margin-top: 8px;" onclick="firebaseLogout()">Sair da Conta</button>
+                </div>
+
+                <div id="user-panel" style="display: none; margin-top: 20px;" class="admin-form">
+                    <p style="font-size: 13px; margin-bottom: 12px; color: var(--orbit-white);">Conta conectada com sucesso.</p>
+                    <button class="btn btn-secondary" style="width: 100%; justify-content: center;" onclick="firebaseLogout()">Sair da Conta</button>
+                </div>
+            </div>
+
+            <div style="margin-top: 40px; color: var(--orbit-gray); font-size: 12px;">
+                ORBIT PLAY • Versão 1.5.0 (Estável)<br>Desenvolvido por ORBIT STUDIOS
+            </div>
+        </div>
+    </div>
+
+    <div id="view-detail" class="view">
+        <div id="detail-banner" class="detail-banner">
+            <button class="back-btn" onclick="switchView('home')">←</button>
+        </div>
+        <div class="detail-info">
+            <div id="detail-badge" class="badge-original">OR
