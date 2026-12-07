@@ -1,0 +1,3224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ORBIT PLAY — ORBIT STUDIOS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          },
+          colors: {
+            orbit: {
+              black: '#090909',
+              surface: '#141414',
+              card: '#1E1E1E',
+              red: '#E50914',
+              redDark: '#A3060E',
+              white: '#FFFFFF',
+              muted: '#B3B3B3',
+              border: '#2B2B2B'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background-color: #090909;
+      color: #FFFFFF;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Sliders customizados do Player */
+    input[type="range"].orbit-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"].orbit-slider::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    input[type="range"].orbit-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #E50914;
+      margin-top: -5px;
+      box-shadow: 0 0 0 2px #FFFFFF;
+    }
+
+    input[type="range"].orbit-slider.volume-slider::-webkit-slider-thumb {
+      background: #FFFFFF;
+      box-shadow: 0 0 0 2px #090909;
+      width: 13px;
+      height: 13px;
+      margin-top: -4px;
+    }
+
+    /* Fallback de Tela Cheia Imersiva para dispositivos móveis */
+    .player-pseudo-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 95 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: none !important;
+      border-radius: 0 !important;
+      background: #000000 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: space-between !important;
+    }
+  </style>
+</head>
+<body class="bg-orbit-black text-orbit-white min-h-screen flex flex-col">
+
+  <!-- ======================================================================= -->
+  <!-- TELA DE SELEÇÃO DE PERFIL ("Quem está assistindo?")                    -->
+  <!-- ======================================================================= -->
+  <div id="profileGateScreen" class="fixed inset-0 z-[80] bg-orbit-black overflow-y-auto flex flex-col">
+    <div class="w-full max-w-3xl mx-auto flex-1 flex flex-col justify-between p-5 sm:p-8">
+      <!-- Topo com marca oficial -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-lg bg-orbit-red text-white font-black text-lg flex items-center justify-center shadow">
+            O
+          </span>
+          <span class="text-xl sm:text-2xl font-black tracking-widest text-white">
+            ORBIT <span class="text-orbit-red">PLAY</span>
+          </span>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-orbit-card border border-orbit-border text-[11px] font-extrabold text-white">
+          100% GRATUITO
+        </span>
+      </div>
+
+      <!-- Grade de Perfis -->
+      <div id="profileGateBody" class="my-auto py-8 space-y-8 text-center"></div>
+
+      <!-- Rodapé institucional -->
+      <div class="text-center text-xs text-orbit-muted">
+        <p class="font-bold text-white/80">ORBIT STUDIOS • Plataforma Oficial de Streaming</p>
+        <p class="mt-0.5">Acesso totalmente gratuito • Sem assinatura ou pagamento</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- CONTAINER PRINCIPAL DO APLICATIVO                                       -->
+  <!-- ======================================================================= -->
+  <div id="app" class="w-full max-w-5xl mx-auto flex-1 flex flex-col pb-24">
+
+    <!-- Cabeçalho superior fixo -->
+    <header id="topHeader" class="sticky top-0 z-30 bg-orbit-black/95 backdrop-blur border-b border-orbit-border/80 px-4 py-3 flex items-center justify-between gap-2">
+      <button onclick="navigateTab('home')" class="flex items-center gap-2 text-left focus:outline-none">
+        <span class="w-7 h-7 rounded-md bg-orbit-red text-white font-black text-base flex items-center justify-center shadow-sm">
+          O
+        </span>
+        <span class="text-lg sm:text-xl font-black tracking-widest text-white">
+          ORBIT <span class="text-orbit-red">PLAY</span>
+        </span>
+      </button>
+
+      <div class="flex items-center gap-2.5">
+        <span class="hidden xs:inline-block sm:inline-block px-2.5 py-1 rounded-full bg-orbit-card border border-orbit-border text-[10px] sm:text-[11px] font-bold tracking-wide text-white">
+          100% GRATUITO
+        </span>
+
+        <!-- Avatar do perfil ativo (atalho para trocar de perfil) -->
+        <button
+          id="headerProfileBadge"
+          onclick="openProfileGate()"
+          title="Trocar perfil"
+          class="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-orbit-surface hover:bg-orbit-card border border-orbit-border active:scale-95 transition"
+        ></button>
+      </div>
+    </header>
+
+    <!-- Conteúdo dinâmico das abas -->
+    <main id="mainContent" class="flex-1"></main>
+
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- NAVEGAÇÃO INFERIOR FIXA (Início, Buscar, Minha lista, Perfil)           -->
+  <!-- ======================================================================= -->
+  <nav id="bottomNav" class="fixed bottom-0 inset-x-0 z-40 bg-orbit-surface/95 backdrop-blur border-t border-orbit-border">
+    <div class="max-w-5xl mx-auto grid grid-cols-4">
+      <button id="nav-home" onclick="navigateTab('home')" class="nav-btn flex flex-col items-center justify-center py-2.5 px-1 text-xs font-semibold text-orbit-muted transition">
+        <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z" />
+        </svg>
+        <span>Início</span>
+      </button>
+
+      <button id="nav-search" onclick="navigateTab('search')" class="nav-btn flex flex-col items-center justify-center py-2.5 px-1 text-xs font-semibold text-orbit-muted transition">
+        <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <span>Buscar</span>
+      </button>
+
+      <button id="nav-mylist" onclick="navigateTab('mylist')" class="nav-btn flex flex-col items-center justify-center py-2.5 px-1 text-xs font-semibold text-orbit-muted transition">
+        <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-4-7 4V5z" />
+        </svg>
+        <span>Minha lista</span>
+      </button>
+
+      <button id="nav-profile" onclick="navigateTab('profile')" class="nav-btn flex flex-col items-center justify-center py-2.5 px-1 text-xs font-semibold text-orbit-muted transition">
+        <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+        </svg>
+        <span>Perfil</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL DE DETALHES DA PRODUÇÃO (Temporadas, Episódios, Avaliações, Comentários) -->
+  <!-- ======================================================================= -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden bg-orbit-black overflow-y-auto">
+    <div id="detailModalContent" class="w-full max-w-4xl mx-auto min-h-screen pb-12"></div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL DO PLAYER DE VÍDEO REAL (HTML5 <video>)                           -->
+  <!-- ======================================================================= -->
+  <div id="playerModal" class="fixed inset-0 z-[60] hidden bg-orbit-black overflow-y-auto">
+    <div id="playerModalContainer" class="w-full max-w-5xl mx-auto min-h-screen flex flex-col bg-orbit-black">
+      <!-- Barra superior do Player -->
+      <div class="flex items-center justify-between px-3 py-2.5 bg-orbit-surface border-b border-orbit-border">
+        <button onclick="closePlayer()" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-orbit-card text-white text-sm font-semibold active:scale-95 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+          <span>Voltar</span>
+        </button>
+
+        <div class="min-w-0 flex-1 px-3 text-center">
+          <p id="playerProductionTitle" class="text-sm font-extrabold text-white truncate">ORBIT PLAY</p>
+          <p id="playerEpisodeSubtitle" class="text-xs text-orbit-muted truncate">Carregando...</p>
+        </div>
+
+        <button onclick="toggleEpisodeDrawer()" class="px-3 py-2 rounded-lg bg-orbit-card border border-orbit-border text-xs font-bold text-white active:scale-95 transition">
+          Episódios
+        </button>
+      </div>
+
+      <!-- Palco do Vídeo Real -->
+      <div id="playerStageWrapper" class="relative w-full aspect-video bg-black flex items-center justify-center overflow-hidden">
+        <video
+          id="orbitVideoElement"
+          class="w-full h-full object-contain bg-black"
+          playsinline
+          webkit-playsinline
+          preload="metadata"
+          onclick="togglePlayPause()"
+        ></video>
+
+        <!-- Aviso transparente quando não há vídeo cadastrado ou ocorre erro de mídia -->
+        <div id="playerUnavailableOverlay" class="hidden absolute inset-0 bg-orbit-black/95 flex flex-col items-center justify-center p-6 text-center">
+          <div class="w-12 h-12 rounded-full bg-orbit-red/20 border border-orbit-red text-orbit-red flex items-center justify-center mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z" />
+            </svg>
+          </div>
+          <h3 class="text-base font-extrabold text-white mb-1">Vídeo indisponível para este episódio</h3>
+          <p id="playerUnavailableReason" class="text-xs sm:text-sm text-orbit-muted max-w-md leading-relaxed">
+            Este episódio ainda não possui arquivo de vídeo autorizado vinculado no catálogo da ORBIT STUDIOS.
+          </p>
+        </div>
+      </div>
+
+      <!-- Painel de Controles do Player -->
+      <div id="playerControlsPanel" class="bg-orbit-surface border-t border-orbit-border p-4 space-y-4">
+        <!-- Barra de progresso interativa -->
+        <div class="space-y-1.5">
+          <input
+            id="progressSlider"
+            type="range"
+            min="0"
+            max="1000"
+            value="0"
+            oninput="handleSeekInput(this.value)"
+            class="w-full orbit-slider"
+          />
+          <div class="flex items-center justify-between text-xs font-medium text-orbit-muted tabular-nums">
+            <span id="currentTimeLabel">00:00</span>
+            <span id="durationTimeLabel">00:00</span>
+          </div>
+        </div>
+
+        <!-- Botões principais -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button
+              id="playPauseBtn"
+              onclick="togglePlayPause()"
+              class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-orbit-red hover:bg-orbit-redDark text-white font-bold text-sm active:scale-95 transition"
+            >
+              <span id="playPauseIcon">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              </span>
+              <span id="playPauseText">Reproduzir</span>
+            </button>
+
+            <button
+              id="nextEpisodeBtn"
+              onclick="playNextEpisode()"
+              class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-orbit-card hover:bg-orbit-border text-white font-semibold text-sm disabled:opacity-40 disabled:pointer-events-none active:scale-95 transition"
+            >
+              <span>Próximo episódio</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+
+          <button
+            onclick="togglePlayerFullscreen()"
+            class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-orbit-card hover:bg-orbit-border border border-orbit-border text-white font-semibold text-xs sm:text-sm active:scale-95 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+            </svg>
+            <span id="fullscreenBtnLabel">Tela cheia</span>
+          </button>
+        </div>
+
+        <!-- Controle de volume -->
+        <div class="flex items-center gap-3 pt-1">
+          <button
+            onclick="toggleMute()"
+            aria-label="Alternar som"
+            class="p-2 rounded-lg bg-orbit-card text-white hover:bg-orbit-border active:scale-95 transition"
+          >
+            <span id="volumeIcon">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+              </svg>
+            </span>
+          </button>
+
+          <input
+            id="volumeSlider"
+            type="range"
+            min="0"
+            max="1"
+            step="0.02"
+            value="1"
+            oninput="handleVolumeChange(this.value)"
+            class="flex-1 orbit-slider volume-slider"
+          />
+
+          <span id="volumePercentLabel" class="w-10 text-right text-xs font-bold text-orbit-muted tabular-nums">
+            100%
+          </span>
+        </div>
+      </div>
+
+      <!-- Gaveta de seleção rápida de episódios dentro do player -->
+      <div id="playerEpisodeDrawer" class="flex-1 bg-orbit-black p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold uppercase tracking-wider text-white">
+            Seleção de Episódios
+          </h3>
+          <span id="autoplayStatusBadge" class="text-[11px] font-semibold text-orbit-muted"></span>
+        </div>
+        <div id="playerEpisodeList" class="space-y-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- NOTIFICAÇÃO TOAST                                                       -->
+  <!-- ======================================================================= -->
+  <div id="toastBanner" class="fixed top-16 inset-x-4 z-[99] hidden justify-center pointer-events-none">
+    <div id="toastMessage" class="px-4 py-2.5 rounded-xl bg-orbit-card border border-orbit-red text-white text-xs sm:text-sm font-semibold shadow-2xl text-center"></div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL DE EXPORTAÇÃO JSON                                                -->
+  <!-- ======================================================================= -->
+  <div id="jsonExportModal" class="fixed inset-0 z-[90] hidden bg-black/85 backdrop-blur-sm p-4 flex items-center justify-center">
+    <div class="w-full max-w-2xl rounded-2xl bg-orbit-surface border border-orbit-border p-4 sm:p-5 space-y-4 max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base sm:text-lg font-black text-white">Backup JSON do Catálogo</h3>
+          <p class="text-xs text-orbit-muted">Copie ou baixe os dados atuais do catálogo ORBIT PLAY</p>
+        </div>
+        <button onclick="closeJsonModal()" class="px-3 py-1.5 rounded-lg bg-orbit-card border border-orbit-border text-xs font-bold text-white">
+          Fechar
+        </button>
+      </div>
+      <textarea
+        id="jsonExportTextarea"
+        readonly
+        class="w-full flex-1 min-h-[240px] rounded-xl bg-orbit-black border border-orbit-border p-3 text-[11px] font-mono text-white/90 focus:outline-none"
+      ></textarea>
+      <div class="flex flex-wrap gap-2 justify-end">
+        <button onclick="copyJsonFromModal()" class="px-4 py-2.5 rounded-xl bg-orbit-card hover:bg-orbit-border border border-orbit-border text-xs font-bold text-white">
+          Copiar JSON
+        </button>
+        <button onclick="downloadJsonCatalog()" class="px-4 py-2.5 rounded-xl bg-orbit-red hover:bg-orbit-redDark text-white text-xs font-extrabold">
+          Baixar .json
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. INFORMAÇÕES INSTITUCIONAIS & STREAMS LICENCIADOS
+    // =========================================================================
+    const APP_INFO = {
+      appName: 'ORBIT PLAY',
+      studioName: 'ORBIT STUDIOS',
+      version: 'v1.0.0',
+      accessModel: '100% Gratuito • Sem assinatura'
+    };
+
+    const LICENSED_STREAMS = {
+      tearsOfSteel: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+      sintel: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4',
+      elephantsDream: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+      forBiggerBlazes: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+    };
+
+    const AVATAR_COLORS = [
+      { id: 'red', label: 'Vermelho ORBIT', bgClass: 'bg-orbit-red' },
+      { id: 'crimson', label: 'Carmesim', bgClass: 'bg-rose-700' },
+      { id: 'slate', label: 'Grafite', bgClass: 'bg-zinc-700' },
+      { id: 'amber', label: 'Âmbar', bgClass: 'bg-amber-600' },
+      { id: 'emerald', label: 'Esmeralda', bgClass: 'bg-emerald-700' },
+      { id: 'sky', label: 'Azul Orbital', bgClass: 'bg-sky-700' }
+    ];
+
+    const DEFAULT_PROFILES = [
+      { id: 'perfil-principal', name: 'Espectador ORBIT', colorId: 'red' },
+      { id: 'perfil-familia', name: 'Família ORBIT', colorId: 'slate' }
+    ];
+
+    // =========================================================================
+    // 2. CATÁLOGO DEMONSTRATIVO OFICIAL (COM MARCADOR DE EXPORTAÇÃO)
+    // =========================================================================
+    const INITIAL_CATALOG_DATA = [
+      {
+        id: 'entre-nos',
+        title: 'ENTRE NÓS',
+        type: 'Série',
+        studio: 'ORBIT STUDIOS',
+        releaseYear: 2026,
+        ageRating: '14',
+        isOriginalOrbit: true,
+        isFeaturedBanner: true,
+        isTrending: true,
+        isNewRelease: false,
+        categories: ['Drama Adolescente', 'Mistério', 'Suspense'],
+        durationSummary: '2 Temporadas • ~47 min/ep',
+        posterUrl: '',
+        posterPlaceholder: 'CARTAZ PLACEHOLDER\nENTRE NÓS\nPRODUÇÃO ORIGINAL ORBIT',
+        accentGradient: 'from-[#9E060E] via-[#2B0609] to-[#090909]',
+        seasons: [
+          {
+            seasonNumber: 1,
+            title: 'Temporada 1',
+            episodes: [
+              {
+                id: 'en-t1-e1',
+                seasonNumber: 1,
+                episodeNumber: 1,
+                title: 'A Primeira Notificação',
+                synopsis: 'No primeiro dia do semestre em um colégio interno litorâneo, todos os alunos recebem uma mensagem anônima durante a abertura oficial.',
+                durationMinutes: 46,
+                thumbnailPlaceholder: 'PLACEHOLDER T1 • EP. 1',
+                videoUrl: LICENSED_STREAMS.tearsOfSteel
+              },
+              {
+                id: 'en-t1-e2',
+                seasonNumber: 1,
+                episodeNumber: 2,
+                title: 'Portas Fechadas',
+                synopsis: 'Um grupo de estudantes burla o toque de recolher e descobre arquivos antigos que conectam o colégio a um desaparecimento não resolvido.',
+                durationMinutes: 45,
+                thumbnailPlaceholder: 'PLACEHOLDER T1 • EP. 2',
+                videoUrl: LICENSED_STREAMS.sintel
+              },
+              {
+                id: 'en-t1-e3',
+                seasonNumber: 1,
+                episodeNumber: 3,
+                title: 'O Pacto do Farol',
+                synopsis: 'Uma tempestade à beira-mar coloca a confiança dos amigos à prova quando uma confissão inesperada muda os rumos da investigação.',
+                durationMinutes: 48,
+                thumbnailPlaceholder: 'PLACEHOLDER T1 • EP. 3',
+                videoUrl: LICENSED_STREAMS.forBiggerBlazes
+              }
+            ]
+          },
+          {
+            seasonNumber: 2,
+            title: 'Temporada 2',
+            episodes: [
+              {
+                id: 'en-t2-e1',
+                seasonNumber: 2,
+                episodeNumber: 1,
+                title: 'Novo Semestre, Velhas Sombras',
+                synopsis: 'Uma aluna transferida chega sabendo detalhes demais sobre os segredos guardados no ano anterior.',
+                durationMinutes: 50,
+                thumbnailPlaceholder: 'PLACEHOLDER T2 • EP. 1',
+                videoUrl: LICENSED_STREAMS.elephantsDream
+              },
+              {
+                id: 'en-t2-e2',
+                seasonNumber: 2,
+                episodeNumber: 2,
+                title: 'Sem Saída (Em Pós-Produção)',
+                synopsis: 'Episódio cadastrado no catálogo da ORBIT STUDIOS aguardando publicação do arquivo de vídeo final.',
+                durationMinutes: 47,
+                thumbnailPlaceholder: 'PLACEHOLDER T2 • EP. 2',
+                videoUrl: null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'o-destino',
+        title: 'O DESTINO',
+        type: 'Série',
+        studio: 'ORBIT STUDIOS',
+        releaseYear: 2026,
+        ageRating: '16',
+        isOriginalOrbit: true,
+        isFeaturedBanner: false,
+        isTrending: true,
+        isNewRelease: true,
+        categories: ['Ficção Científica', 'Drama', 'Suspense'],
+        durationSummary: '1 Temporada • ~55 min/ep',
+        posterUrl: '',
+        posterPlaceholder: 'CARTAZ PLACEHOLDER\nO DESTINO\nNOVA PRODUÇÃO ORBIT',
+        accentGradient: 'from-[#C40812] via-[#3A0509] to-[#090909]',
+        seasons: [
+          {
+            seasonNumber: 1,
+            title: 'Temporada 1',
+            episodes: [
+              {
+                id: 'od-t1-e1',
+                seasonNumber: 1,
+                episodeNumber: 1,
+                title: 'O Relógio Parado',
+                synopsis: 'Durante uma anomalia atmosférica rara, uma pesquisadora capta um sinal de rádio vindo de décadas no futuro.',
+                durationMinutes: 56,
+                thumbnailPlaceholder: 'PLACEHOLDER T1 • EP. 1',
+                videoUrl: LICENSED_STREAMS.sintel
+              },
+              {
+                id: 'od-t1-e2',
+                seasonNumber: 1,
+                episodeNumber: 2,
+                title: 'Linhas Cruzadas',
+                synopsis: 'Cada tentativa de alterar uma tragédia no presente desencadeia consequências imprevistas para três desconhecidos.',
+                durationMinutes: 54,
+                thumbnailPlaceholder: 'PLACEHOLDER T1 • EP. 2',
+                videoUrl: LICENSED_STREAMS.tearsOfSteel
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'pulso-orbital',
+        title: 'PULSO ORBITAL',
+        type: 'Filme',
+        studio: 'ORBIT STUDIOS',
+        releaseYear: 2026,
+        ageRating: '12',
+        isOriginalOrbit: true,
+        isFeaturedBanner: false,
+        isTrending: true,
+        isNewRelease: true,
+        categories: ['Ficção Científica', 'Ação', 'Aventura'],
+        durationSummary: '1h 52min',
+        posterUrl: '',
+        posterPlaceholder: 'CARTAZ PLACEHOLDER\nPULSO ORBITAL\nFILME ORIGINAL ORBIT',
+        accentGradient: 'from-[#7A0912] via-[#24070A] to-[#090909]',
+        seasons: [
+          {
+            seasonNumber: 1,
+            title: 'Filme Completo',
+            episodes: [
+              {
+                id: 'po-f1-e1',
+                seasonNumber: 1,
+                episodeNumber: 1,
+                title: 'Pulso Orbital — Filme Completo',
+                synopsis: 'A bordo de uma estação em órbita baixa, uma comandante precisa estabilizar o núcleo de energia antes que uma tempestade solar corte o contato com a Terra.',
+                durationMinutes: 112,
+                thumbnailPlaceholder: 'PLACEHOLDER FILME',
+                videoUrl: LICENSED_STREAMS.tearsOfSteel
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'rota-noturna',
+        title: 'ROTA NOTURNA',
+        type: 'Filme',
+        studio: 'ORBIT PICTURES',
+        releaseYear: 2025,
+        ageRating: '14',
+        isOriginalOrbit: false,
+        isFeaturedBanner: false,
+        isTrending: false,
+        isNewRelease: true,
+        categories: ['Ação', 'Suspense', 'Crime'],
+        durationSummary: '1h 38min',
+        posterUrl: '',
+        posterPlaceholder: 'CARTAZ PLACEHOLDER\nROTA NOTURNA\nCATÁLOGO GRATUITO',
+        accentGradient: 'from-[#363636] via-[#181818] to-[#090909]',
+        seasons: [
+          {
+            seasonNumber: 1,
+            title: 'Filme Completo',
+            episodes: [
+              {
+                id: 'rn-f1-e1',
+                seasonNumber: 1,
+                episodeNumber: 1,
+                title: 'Rota Noturna — Filme Completo',
+                synopsis: 'Um motorista aceita uma entrega urgente de madrugada por uma rodovia isolada e descobre que está no centro de uma investigação policial.',
+                durationMinutes: 98,
+                thumbnailPlaceholder: 'PLACEHOLDER FILME',
+                videoUrl: LICENSED_STREAMS.elephantsDream
+              }
+            ]
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 3. PERSISTÊNCIA LOCAL (localStorage) — PERFIS, CATÁLOGO, AVALIAÇÕES, COMENTÁRIOS
+    // =========================================================================
+    const STORAGE_KEYS = {
+      profiles: 'orbit_play_profiles_v2',
+      activeProfileId: 'orbit_play_active_profile_v2',
+      profileDataMap: 'orbit_play_profile_data_v2', // { [profileId]: { myListIds: [], continueWatching: {} } }
+      ratings: 'orbit_play_ratings_v2',           // { [prodId]: { likes: 0, loves: 0, userReactions: { [profileId]: 'like'|'love'|null } } }
+      comments: 'orbit_play_comments_v2',         // { [episodeId]: [ { id, profileId, authorName, authorColorId, text, createdAt } ] }
+      autoplayNext: 'orbit_play_autoplay_v2',
+      wifiOnlyHd: 'orbit_play_wifihd_v2',
+      catalog: 'orbit_play_catalog_v2'
+    };
+
+    function safeReadJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return parsed !== null && parsed !== undefined ? parsed : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeWriteJson(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch (e) {
+        showToast('Aviso: limite de armazenamento local atingido no navegador.');
+        return false;
+      }
+    }
+
+    function cloneCatalog(data) {
+      return JSON.parse(JSON.stringify(data));
+    }
+
+    let CATALOG_DATA = (() => {
+      const saved = safeReadJson(STORAGE_KEYS.catalog, null);
+      if (Array.isArray(saved) && saved.length > 0) return saved;
+      return cloneCatalog(INITIAL_CATALOG_DATA);
+    })();
+
+    const state = (() => {
+      const savedProfiles = safeReadJson(STORAGE_KEYS.profiles, null);
+      const profiles = Array.isArray(savedProfiles) && savedProfiles.length > 0
+        ? savedProfiles
+        : JSON.parse(JSON.stringify(DEFAULT_PROFILES));
+
+      const savedActiveId = localStorage.getItem(STORAGE_KEYS.activeProfileId);
+      const activeProfileId = profiles.some(p => p.id === savedActiveId)
+        ? savedActiveId
+        : profiles[0].id;
+
+      const profileDataMap = safeReadJson(STORAGE_KEYS.profileDataMap, {});
+      profiles.forEach(p => {
+        if (!profileDataMap[p.id]) {
+          profileDataMap[p.id] = { myListIds: [], continueWatching: {} };
+        }
+      });
+
+      const ratings = safeReadJson(STORAGE_KEYS.ratings, {});
+      const comments = safeReadJson(STORAGE_KEYS.comments, {});
+
+      const rawAutoplay = localStorage.getItem(STORAGE_KEYS.autoplayNext);
+      const rawWifiHd = localStorage.getItem(STORAGE_KEYS.wifiOnlyHd);
+
+      return {
+        profiles,
+        activeProfileId,
+        profileDataMap,
+        ratings,
+        comments,
+        currentTab: 'home',
+        searchQuery: '',
+        autoplayNext: rawAutoplay === null ? true : rawAutoplay === 'true',
+        wifiOnlyHd: rawWifiHd === null ? false : rawWifiHd === 'true',
+        // Estado da tela de seleção/criação de perfil
+        creatingNewProfile: false,
+        newProfileColorId: 'red',
+        // Estado da tela de detalhes & comentários
+        activeDetailId: null,
+        activeDetailSeason: 1,
+        activeCommentEpisodeId: null,
+        // Estado do Painel Administrativo ORBIT STUDIOS
+        adminPanelOpen: false,
+        adminActiveSection: 'new_prod',
+        adminSelectedProdId: CATALOG_DATA[0]?.id || 'entre-nos',
+        adminNewProdPosterDataUrl: '',
+        adminEditPosterDataUrl: '',
+        adminNewEpVideoDataUrl: '',
+        adminNewEpVideoFileName: '',
+        // Estado do Player
+        playerState: {
+          productionId: null,
+          episodeId: null,
+          isPseudoFullscreen: false
+        }
+      };
+    })();
+
+    // Helpers de persistência
+    function persistCatalog() {
+      safeWriteJson(STORAGE_KEYS.catalog, CATALOG_DATA);
+    }
+
+    function persistProfiles() {
+      safeWriteJson(STORAGE_KEYS.profiles, state.profiles);
+      localStorage.setItem(STORAGE_KEYS.activeProfileId, state.activeProfileId);
+      safeWriteJson(STORAGE_KEYS.profileDataMap, state.profileDataMap);
+    }
+
+    function persistRatings() {
+      safeWriteJson(STORAGE_KEYS.ratings, state.ratings);
+    }
+
+    function persistComments() {
+      safeWriteJson(STORAGE_KEYS.comments, state.comments);
+    }
+
+    function persistGlobalPreferences() {
+      localStorage.setItem(STORAGE_KEYS.autoplayNext, String(state.autoplayNext));
+      localStorage.setItem(STORAGE_KEYS.wifiOnlyHd, String(state.wifiOnlyHd));
+    }
+
+    // Helpers do perfil ativo
+    function getActiveProfile() {
+      return state.profiles.find(p => p.id === state.activeProfileId) || state.profiles[0];
+    }
+
+    function getActiveProfileBucket() {
+      const pid = getActiveProfile().id;
+      if (!state.profileDataMap[pid]) {
+        state.profileDataMap[pid] = { myListIds: [], continueWatching: {} };
+      }
+      return state.profileDataMap[pid];
+    }
+
+    function getAvatarBgClass(colorId) {
+      return (AVATAR_COLORS.find(c => c.id === colorId) || AVATAR_COLORS[0]).bgClass;
+    }
+
+    // =========================================================================
+    // 4. TELA "QUEM ESTÁ ASSISTINDO?" (SELEÇÃO & CRIAÇÃO DE PERFIS)
+    // =========================================================================
+    function openProfileGate() {
+      state.creatingNewProfile = false;
+      renderProfileGate();
+      document.getElementById('profileGateScreen').classList.remove('hidden');
+    }
+
+    function closeProfileGate() {
+      document.getElementById('profileGateScreen').classList.add('hidden');
+      updateHeaderProfileBadge();
+      renderCurrentTab();
+    }
+
+    function selectProfileAndEnter(profileId) {
+      if (!state.profiles.some(p => p.id === profileId)) return;
+      state.activeProfileId = profileId;
+      getActiveProfileBucket();
+      persistProfiles();
+      const prof = getActiveProfile();
+      showToast(`Bem-vindo(a), ${prof.name}!`);
+      closeProfileGate();
+    }
+
+    function toggleCreateProfileForm(open) {
+      state.creatingNewProfile = open;
+      renderProfileGate();
+    }
+
+    function selectNewProfileColor(colorId) {
+      state.newProfileColorId = colorId;
+      renderProfileGate();
+    }
+
+    function submitNewProfile() {
+      const input = document.getElementById('gateNewProfileName');
+      const name = (input?.value || '').trim();
+      if (!name) {
+        showToast('Digite um nome para o novo perfil.');
+        return;
+      }
+      if (state.profiles.length >= 6) {
+        showToast('Limite máximo de 6 perfis atingido.');
+        return;
+      }
+
+      const newId = `perfil-${Date.now().toString().slice(-5)}`;
+      state.profiles.push({
+        id: newId,
+        name,
+        colorId: state.newProfileColorId || 'red'
+      });
+      state.profileDataMap[newId] = { myListIds: [], continueWatching: {} };
+      state.activeProfileId = newId;
+      state.creatingNewProfile = false;
+      persistProfiles();
+      showToast(`Perfil "${name}" criado!`);
+      closeProfileGate();
+    }
+
+    function renderProfileGate() {
+      const container = document.getElementById('profileGateBody');
+      if (!container) return;
+
+      if (state.creatingNewProfile) {
+        container.innerHTML = `
+          <div class="max-w-md mx-auto p-5 sm:p-6 rounded-2xl bg-orbit-surface border border-orbit-border text-left space-y-5 shadow-2xl">
+            <div>
+              <span class="text-[11px] font-extrabold uppercase tracking-widest text-orbit-red">ORBIT PLAY • PERFIS</span>
+              <h1 class="text-2xl font-black text-white mt-1">Criar Novo Perfil</h1>
+              <p class="text-xs text-orbit-muted">Cada perfil possui sua própria Minha lista e histórico Continue assistindo.</p>
+            </div>
+
+            <div class="flex items-center gap-3.5">
+              <div class="w-16 h-16 rounded-2xl ${getAvatarBgClass(state.newProfileColorId)} text-white font-black text-2xl flex items-center justify-center shrink-0 shadow">
+                O
+              </div>
+              <div class="flex-1 space-y-1">
+                <label class="text-xs font-bold text-orbit-muted">Nome do perfil</label>
+                <input
+                  id="gateNewProfileName"
+                  type="text"
+                  maxlength="24"
+                  placeholder="Ex.: Lucas, Marina, Kids..."
+                  class="w-full rounded-xl bg-orbit-black border border-orbit-border focus:border-orbit-red focus:outline-none px-3.5 py-2.5 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-xs font-bold text-orbit-muted">Cor do avatar</label>
+              <div class="grid grid-cols-6 gap-2">
+                ${AVATAR_COLORS.map(c => {
+                  const selected = c.id === state.newProfileColorId;
+                  return `
+                    <button
+                      type="button"
+                      onclick="selectNewProfileColor('${c.id}')"
+                      title="${c.label}"
+                      class="h-10 rounded-xl ${c.bgClass} transition flex items-center justify-center ${
+                        selected ? 'ring-2 ring-white scale-105' : 'opacity-75 hover:opacity-100'
+                      }"
+                    >
+                      ${selected ? `<svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>` : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-2">
+              <button
+                onclick="toggleCreateProfileForm(false)"
+                class="py-3 rounded-xl bg-orbit-card hover:bg-orbit-border border border-orbit-border text-xs font-bold text-white"
+              >
+                Cancelar
+              </button>
+              <button
+                onclick="submitNewProfile()"
+                class="py-3 rounded-xl bg-orbit-red hover:bg-orbit-redDark text-white text-xs font-black uppercase"
+              >
+                Salvar Perfil
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="space-y-2">
+          <h1 class="text-2xl sm:text-4xl font-black text-white">Quem está assistindo?</h1>
+          <p class="text-xs sm:text-sm text-orbit-muted">Selecione seu perfil para carregar sua lista e progresso salvos</p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-6 max-w-xl mx-auto">
+          ${state.profiles.map(profile => {
+            const isCurrent = profile.id === state.activeProfileId;
+            const initial = escapeHtml(profile.name.charAt(0).toUpperCase() || 'O');
+            return `
+              <button
+                onclick="selectProfileAndEnter('${profile.id}')"
+                class="group flex flex-col items-center p-4 rounded-2xl bg-orbit-surface/80 hover:bg-orbit-card border ${
+                  isCurrent ? 'border-orbit-red' : 'border-orbit-border'
+                } active:scale-95 transition"
+              >
+                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl ${getAvatarBgClass(profile.colorId)} text-white font-black text-3xl sm:text-4xl flex items-center justify-center shadow-lg group-hover:scale-105 transition">
+                  ${initial}
+                </div>
+                <span class="mt-3 text-sm sm:text-base font-extrabold text-white truncate max-w-full">
+                  ${escapeHtml(profile.name)}
+                </span>
+                <span class="text-[10px] font-bold uppercase tracking-wider mt-0.5 ${
+                  isCurrent ? 'text-orbit-red' : 'text-orbit-muted'
+                }">
+                  ${isCurrent ? 'Perfil ativo' : 'Entrar'}
+                </span>
+              </button>
+            `;
+          }).join('')}
+
+          ${state.profiles.length < 6 ? `
+            <button
+              onclick="toggleCreateProfileForm(true)"
+              class="group flex flex-col items-center justify-center p-4 rounded-2xl bg-orbit-surface/40 hover:bg-orbit-card border border-dashed border-orbit-border active:scale-95 transition"
+            >
+              <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-orbit-card text-white flex items-center justify-center group-hover:bg-orbit-red transition">
+                <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+              </div>
+              <span class="mt-3 text-sm sm:text-base font-extrabold text-white">Novo Perfil</span>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-orbit-muted mt-0.5">Adicionar</span>
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function updateHeaderProfileBadge() {
+      const badge = document.getElementById('headerProfileBadge');
+      if (!badge) return;
+      const prof = getActiveProfile();
+      const initial = escapeHtml(prof.name.charAt(0).toUpperCase() || 'O');
+      badge.innerHTML = `
+        <span class="w-6 h-6 rounded-full ${getAvatarBgClass(prof.colorId)} text-white font-black text-xs flex items-center justify-center">
+          ${initial}
+        </span>
+        <span class="text-xs font-bold text-white max-w-[90px] truncate">${escapeHtml(prof.name)}</span>
+      `;
+    }
+
+    // =========================================================================
+    // 5. UTILITÁRIOS DE CATÁLOGO, CAPAS E VALIDAÇÃO
+    // =========================================================================
+    function getProductionById(id) {
+      return CATALOG_DATA.find(item => item.id === id) || null;
+    }
+
+    function getAllEpisodes(production) {
+      if (!production) return [];
+      return [...production.seasons]
+        .sort((a, b) => a.seasonNumber - b.seasonNumber)
+        .flatMap(season => [...season.episodes].sort((a, b) => a.episodeNumber - b.episodeNumber));
+    }
+
+    function refreshDurationSummary(prod) {
+      if (!prod) return;
+      const allEps = getAllEpisodes(prod);
+      if (prod.type === 'Filme') {
+        const mins = allEps[0]?.durationMinutes || 95;
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        prod.durationSummary = h > 0 ? `${h}h ${String(m).padStart(2, '0')}min` : `${mins}min`;
+      } else {
+        const sCount = prod.seasons.length;
+        const avg = allEps.length > 0
+          ? Math.round(allEps.reduce((acc, e) => acc + (Number(e.durationMinutes) || 45), 0) / allEps.length)
+          : 45;
+        prod.durationSummary = `${sCount} ${sCount === 1 ? 'Temporada' : 'Temporadas'} • ~${avg} min/ep`;
+      }
+    }
+
+    function slugifyId(text) {
+      const base = String(text || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'producao';
+      if (!getProductionById(base)) return base;
+      return `${base}-${Date.now().toString().slice(-4)}`;
+    }
+
+    function hasValidPoster(prod) {
+      return Boolean(prod && typeof prod.posterUrl === 'string' && prod.posterUrl.trim().length > 0);
+    }
+
+    function renderPosterMedia(prod, extraClasses = '') {
+      if (hasValidPoster(prod)) {
+        return `
+          <img
+            src="${escapeHtmlAttr(prod.posterUrl.trim())}"
+            alt="${escapeHtmlAttr(prod.title)}"
+            loading="lazy"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+            class="w-full h-full object-cover ${extraClasses}"
+          />
+          <div class="hidden w-full h-full bg-gradient-to-b ${prod.accentGradient} p-3 flex-col items-center justify-center text-center">
+            <p class="text-[11px] font-semibold text-white/85 whitespace-pre-line leading-snug">${escapeHtml(prod.posterPlaceholder)}</p>
+          </div>
+        `;
+      }
+      return `
+        <div class="w-full h-full bg-gradient-to-b ${prod.accentGradient} p-3 flex flex-col items-center justify-center text-center">
+          <p class="text-[11px] font-semibold text-white/85 whitespace-pre-line leading-snug">${escapeHtml(prod.posterPlaceholder)}</p>
+        </div>
+      `;
+    }
+
+    function getAgeBadgeClasses(rating) {
+      switch (rating) {
+        case 'L': return 'bg-emerald-600 text-white';
+        case '10': return 'bg-sky-600 text-white';
+        case '12': return 'bg-amber-400 text-black';
+        case '14': return 'bg-orange-500 text-white';
+        case '16': return 'bg-orbit-red text-white';
+        default: return 'bg-zinc-900 text-white border border-white/30';
+      }
+    }
+
+    function formatTime(secondsFloat) {
+      if (!isFinite(secondsFloat) || secondsFloat < 0) return '00:00';
+      const total = Math.floor(secondsFloat);
+      const mins = Math.floor(total / 60);
+      const secs = total % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const label = document.getElementById('toastMessage');
+      label.textContent = msg;
+      banner.classList.remove('hidden');
+      banner.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }, 2400);
+    }
+
+    function toggleMyList(productionId, event) {
+      if (event) event.stopPropagation();
+      const prod = getProductionById(productionId);
+      if (!prod) return;
+
+      const bucket = getActiveProfileBucket();
+      const idx = bucket.myListIds.indexOf(productionId);
+      if (idx >= 0) {
+        bucket.myListIds.splice(idx, 1);
+        showToast(`"${prod.title}" removida da lista de ${getActiveProfile().name}.`);
+      } else {
+        bucket.myListIds.push(productionId);
+        showToast(`"${prod.title}" salva na lista de ${getActiveProfile().name}.`);
+      }
+      persistProfiles();
+      renderCurrentTab();
+      if (state.activeDetailId === productionId) {
+        renderDetailModal(productionId);
+      }
+    }
+
+    // =========================================================================
+    // 6. NAVEGAÇÃO ENTRE ABAS
+    // =========================================================================
+    function navigateTab(tabName) {
+      state.currentTab = tabName;
+      updateNavHighlight();
+      renderCurrentTab();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateNavHighlight() {
+      ['home', 'search', 'mylist', 'profile'].forEach(t => {
+        const btn = document.getElementById(`nav-${t}`);
+        if (!btn) return;
+        if (t === state.currentTab) {
+          btn.classList.remove('text-orbit-muted');
+          btn.classList.add('text-orbit-red');
+        } else {
+          btn.classList.remove('text-orbit-red');
+          btn.classList.add('text-orbit-muted');
+        }
+      });
+    }
+
+    function renderCurrentTab() {
+      const container = document.getElementById('mainContent');
+      if (!container) return;
+      switch (state.currentTab) {
+        case 'search':
+          container.innerHTML = buildSearchView();
+          break;
+        case 'mylist':
+          container.innerHTML = buildMyListView();
+          break;
+        case 'profile':
+          container.innerHTML = buildProfileView();
+          break;
+        case 'home':
+        default:
+          container.innerHTML = buildHomeView();
+          break;
+      }
+    }
+
+    // =========================================================================
+    // 7. TELA INICIAL (HOME)
+    // =========================================================================
+    function buildHomeView() {
+      const bucket = getActiveProfileBucket();
+      const featured = CATALOG_DATA.find(item => item.isFeaturedBanner) || CATALOG_DATA[0];
+      const trending = CATALOG_DATA.filter(item => item.isTrending);
+      const originals = CATALOG_DATA.filter(item => item.isOriginalOrbit);
+      const releases = CATALOG_DATA.filter(item => item.isNewRelease);
+
+      const continueEntries = Object.values(bucket.continueWatching || {})
+        .filter(entry => entry && entry.productionId && entry.episodeId && entry.durationSec > 0)
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+      const isFeaturedSaved = featured ? bucket.myListIds.includes(featured.id) : false;
+      const featuredSavedProgress = featured ? bucket.continueWatching[featured.id] : null;
+      const featuredStartEpId = featured
+        ? (featuredSavedProgress?.episodeId || getAllEpisodes(featured)[0]?.id || '')
+        : '';
+
+      return `
+        <div class="px-4 pt-4 space-y-7">
+          <!-- Banner Principal de Destaque -->
+          ${featured ? `
+            <section class="relative rounded-2xl overflow-hidden border border-orbit-border bg-gradient-to-b ${featured.accentGradient} min-h-[420px] sm:min-h-[450px] flex flex-col justify-between p-5 sm:p-7 shadow-2xl">
+              ${hasValidPoster(featured) ? `
+                <img
+                  src="${escapeHtmlAttr(featured.posterUrl.trim())}"
+                  alt="${escapeHtmlAttr(featured.title)}"
+                  onerror="this.remove();"
+                  class="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
+                />
+                <div class="absolute inset-0 bg-gradient-to-t from-orbit-black via-orbit-black/65 to-orbit-black/40 pointer-events-none"></div>
+              ` : ''}
+
+              <div class="relative z-10 flex flex-col items-center text-center pt-1">
+                <span class="px-3 py-1 rounded-full bg-black/65 border border-white/15 text-[11px] font-extrabold tracking-widest uppercase text-orbit-red">
+                  Destaque • ${escapeHtml(featured.studio)}
+                </span>
+                ${!hasValidPoster(featured) ? `
+                  <div class="mt-6 px-4 py-3 rounded-xl bg-black/45 border border-white/15 max-w-xs">
+                    <p class="text-[11px] font-bold tracking-wider uppercase text-white/75 whitespace-pre-line leading-relaxed">${escapeHtml(featured.posterPlaceholder)}</p>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="relative z-10 space-y-3 text-center pt-6">
+                <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white drop-shadow">
+                  ${escapeHtml(featured.title)}
+                </h1>
+
+                <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-orbit-muted">
+                  <span class="px-2 py-0.5 rounded font-bold text-[11px] ${getAgeBadgeClasses(featured.ageRating)}">${escapeHtml(featured.ageRating)}</span>
+                  <span>${featured.releaseYear}</span>
+                  <span>•</span>
+                  <span>${escapeHtml(featured.durationSummary)}</span>
+                </div>
+
+                <p class="text-xs sm:text-sm text-white/85 max-w-xl mx-auto line-clamp-3 leading-relaxed">
+                  ${escapeHtml(featured.synopsis)}
+                </p>
+
+                <div class="grid grid-cols-2 gap-3 pt-2 max-w-md mx-auto">
+                  <button
+                    onclick="openPlayer('${featured.id}', '${featuredStartEpId}')"
+                    class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white hover:bg-white/90 text-orbit-black font-black text-sm active:scale-95 transition shadow"
+                  >
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                    <span>ASSISTIR</span>
+                  </button>
+
+                  <button
+                    onclick="toggleMyList('${featured.id}')"
+                    class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-orbit-surface/90 hover:bg-orbit-card border border-white/25 text-white font-bold text-sm active:scale-95 transition"
+                  >
+                    ${isFeaturedSaved
+                      ? `<svg class="w-5 h-5 text-orbit-red" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>`
+                      : `<svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>`
+                    }
+                    <span>MINHA LISTA</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          ` : ''}
+
+          <!-- Seção: Continue assistindo -->
+          ${continueEntries.length > 0 ? `
+            <section class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg sm:text-xl font-extrabold text-white">Continue assistindo</h2>
+                <span class="text-xs text-orbit-muted">${escapeHtml(getActiveProfile().name)}</span>
+              </div>
+              <div class="flex gap-3.5 overflow-x-auto no-scrollbar pb-1">
+                ${continueEntries.map(entry => {
+                  const prod = getProductionById(entry.productionId);
+                  if (!prod) return '';
+                  const ep = getAllEpisodes(prod).find(e => e.id === entry.episodeId);
+                  const pct = Math.min(98, Math.max(4, Math.round((entry.positionSec / entry.durationSec) * 100)));
+                  return `
+                    <div
+                      onclick="openPlayer('${prod.id}', '${entry.episodeId}')"
+                      class="w-36 sm:w-44 shrink-0 cursor-pointer group"
+                    >
+                      <div class="relative h-52 sm:h-60 rounded-xl overflow-hidden border border-orbit-border bg-gradient-to-b ${prod.accentGradient}">
+                        ${renderPosterMedia(prod)}
+                        <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-black/75 text-[10px] font-bold text-white">
+                          ${ep ? `T${ep.seasonNumber}:E${ep.episodeNumber}` : escapeHtml(prod.type)}
+                        </span>
+                        <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-orbit-red text-[10px] font-extrabold text-white">
+                          RETOMAR
+                        </span>
+                      </div>
+                      <div class="w-full h-1 bg-orbit-card rounded-full overflow-hidden mt-1">
+                        <div class="h-full bg-orbit-red" style="width: ${pct}%"></div>
+                      </div>
+                      <p class="mt-1.5 text-sm font-bold text-white truncate group-hover:text-orbit-red transition">${escapeHtml(prod.title)}</p>
+                      <p class="text-xs text-orbit-muted truncate">${ep ? `Ep. ${ep.episodeNumber} • ${escapeHtml(ep.title)}` : `${pct}% assistido`}</p>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          ` : ''}
+
+          ${trending.length > 0 ? renderCarouselSection('Em alta', trending) : ''}
+          ${originals.length > 0 ? renderCarouselSection('Séries originais ORBIT', originals) : ''}
+          ${releases.length > 0 ? renderCarouselSection('Lançamentos', releases) : ''}
+        </div>
+      `;
+    }
+
+    function renderCarouselSection(title, items) {
+      return `
+        <section class="space-y-3">
+          <h2 class="text-lg sm:text-xl font-extrabold text-white">${title}</h2>
+          <div class="flex gap-3.5 overflow-x-auto no-scrollbar pb-1">
+            ${items.map(prod => renderPosterCard(prod)).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderPosterCard(prod) {
+      return `
+        <div
+          onclick="openDetailModal('${prod.id}')"
+          class="w-36 sm:w-44 shrink-0 cursor-pointer group"
+        >
+          <div class="relative h-52 sm:h-60 rounded-xl overflow-hidden border border-orbit-border bg-gradient-to-b ${prod.accentGradient} transition group-active:scale-[0.98]">
+            ${renderPosterMedia(prod)}
+
+            <div class="absolute top-2 inset-x-2 flex items-center justify-between gap-1 pointer-events-none">
+              ${prod.isOriginalOrbit
+                ? `<span class="px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-black tracking-wider text-orbit-red uppercase">ORBIT</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-bold text-white/85 uppercase">${escapeHtml(prod.type)}</span>`
+              }
+              <span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${getAgeBadgeClasses(prod.ageRating)}">${escapeHtml(prod.ageRating)}</span>
+            </div>
+
+            <div class="absolute bottom-2 inset-x-2 flex items-center justify-between pointer-events-none">
+              <span class="px-2 py-0.5 rounded bg-black/80 text-[10px] font-bold text-white">GRÁTIS</span>
+              <span class="px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-semibold text-white/85">
+                ${prod.type === 'Série' ? `${prod.seasons.length}T` : 'FILME'}
+              </span>
+            </div>
+          </div>
+          <p class="mt-2 text-sm font-bold text-white truncate group-hover:text-orbit-red transition">${escapeHtml(prod.title)}</p>
+          <p class="text-xs text-orbit-muted truncate">${escapeHtml(prod.categories.join(' • '))}</p>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. DETALHES DA PRODUÇÃO + AVALIAÇÕES + COMENTÁRIOS POR EPISÓDIO
+    // =========================================================================
+    function getRatingRecord(productionId) {
+      if (!state.ratings[productionId]) {
+        state.ratings[productionId] = {
+          likes: 0,
+          loves: 0,
+          userReactions: {}
+        };
+      }
+      if (!state.ratings[productionId].userReactions) {
+        state.ratings[productionId].userReactions = {};
+      }
+      return state.ratings[productionId];
+    }
+
+    function toggleProductionReaction(productionId, reactionType) {
+      const record = getRatingRecord(productionId);
+      const profileId = getActiveProfile().id;
+      const previous = record.userReactions[profileId] || null;
+
+      if (previous === 'like') record.likes = Math.max(0, record.likes - 1);
+      if (previous === 'love') record.loves = Math.max(0, record.loves - 1);
+
+      if (previous === reactionType) {
+        record.userReactions[profileId] = null;
+        showToast('Avaliação removida.');
+      } else {
+        record.userReactions[profileId] = reactionType;
+        if (reactionType === 'like') {
+          record.likes += 1;
+          showToast('Você marcou "Gostei" nesta produção!');
+        } else {
+          record.loves += 1;
+          showToast('Você marcou "Amei" nesta produção!');
+        }
+      }
+
+      persistRatings();
+      if (state.activeDetailId === productionId) {
+        renderDetailModal(productionId);
+      }
+    }
+
+    function selectCommentEpisode(episodeId) {
+      state.activeCommentEpisodeId = episodeId;
+      if (state.activeDetailId) {
+        renderDetailModal(state.activeDetailId);
+      }
+    }
+
+    function submitEpisodeComment(productionId) {
+      const epId = state.activeCommentEpisodeId;
+      if (!epId) return;
+      const input = document.getElementById('episodeCommentInput');
+      const text = (input?.value || '').trim();
+      if (!text) {
+        showToast('Escreva um comentário antes de publicar.');
+        return;
+      }
+
+      const profile = getActiveProfile();
+      if (!Array.isArray(state.comments[epId])) {
+        state.comments[epId] = [];
+      }
+
+      const now = new Date();
+      const timeFormatted = now.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+      state.comments[epId].unshift({
+        id: `cmt-${Date.now()}`,
+        profileId: profile.id,
+        authorName: profile.name,
+        authorColorId: profile.colorId,
+        text,
+        createdAt: timeFormatted
+      });
+
+      persistComments();
+      showToast('Comentário publicado!');
+      renderDetailModal(productionId);
+    }
+
+    function deleteEpisodeComment(productionId, episodeId, commentId) {
+      if (!Array.isArray(state.comments[episodeId])) return;
+      state.comments[episodeId] = state.comments[episodeId].filter(c => c.id !== commentId);
+      persistComments();
+      showToast('Comentário excluído.');
+      renderDetailModal(productionId);
+    }
+
+    function openDetailModal(productionId) {
+      const prod = getProductionById(productionId);
+      if (!prod) return;
+      state.activeDetailId = productionId;
+      state.activeDetailSeason = prod.seasons[0]?.seasonNumber || 1;
+      const allEps = getAllEpisodes(prod);
+      state.activeCommentEpisodeId = allEps[0]?.id || null;
+      renderDetailModal(productionId);
+      document.getElementById('detailModal').classList.remove('hidden');
+      document.getElementById('detailModal').scrollTop = 0;
+    }
+
+    function closeDetailModal() {
+      state.activeDetailId = null;
+      document.getElementById('detailModal').classList.add('hidden');
+    }
+
+    function selectDetailSeason(seasonNumber) {
+      state.activeDetailSeason = seasonNumber;
+      const prod = getProductionById(state.activeDetailId);
+      if (prod) {
+        const season = prod.seasons.find(s => s.seasonNumber === seasonNumber);
+        if (season && season.episodes.length > 0) {
+          state.activeCommentEpisodeId = season.episodes[0].id;
+        }
+        renderDetailModal(prod.id);
+      }
+    }
+
+    function renderDetailModal(productionId) {
+      const prod = getProductionById(productionId);
+      if (!prod) return;
+
+      const bucket = getActiveProfileBucket();
+      const profile = getActiveProfile();
+      const isSaved = bucket.myListIds.includes(prod.id);
+      const allEpisodes = getAllEpisodes(prod);
+      const savedProgress = bucket.continueWatching[prod.id];
+      const primaryEpisodeId = savedProgress?.episodeId || allEpisodes[0]?.id || '';
+
+      const activeSeason = prod.seasons.find(s => s.seasonNumber === state.activeDetailSeason) || prod.seasons[0];
+      const episodes = activeSeason ? [...activeSeason.episodes].sort((a, b) => a.episodeNumber - b.episodeNumber) : [];
+
+      // Avaliações
+      const ratingRecord = getRatingRecord(prod.id);
+      const currentReaction = ratingRecord.userReactions[profile.id] || null;
+
+      // Comentários por episódio
+      if (!allEpisodes.some(e => e.id === state.activeCommentEpisodeId)) {
+        state.activeCommentEpisodeId = allEpisodes[0]?.id || null;
+      }
+      const selectedCommentEp = allEpisodes.find(e => e.id === state.activeCommentEpisodeId) || null;
+      const episodeComments = selectedCommentEp ? (state.comments[selectedCommentEp.id] || []) : [];
+
+      document.getElementById('detailModalContent').innerHTML = `
+        <div class="relative bg-gradient-to-b ${prod.accentGradient} border-b border-orbit-border p-5 sm:p-7">
+          <button
+            onclick="closeDetailModal()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black/70 hover:bg-black text-white text-sm font-bold border border-white/15 active:scale-95 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+            <span>Voltar</span>
+          </button>
+
+          <div class="mt-6 flex flex-col sm:flex-row gap-5 items-center sm:items-end">
+            <div class="w-40 h-56 rounded-xl overflow-hidden border border-white/20 bg-black/50 shrink-0 shadow-xl">
+              ${renderPosterMedia(prod)}
+            </div>
+
+            <div class="flex-1 text-center sm:text-left space-y-2.5">
+              <p class="text-xs font-extrabold tracking-widest uppercase text-orbit-red">
+                ${escapeHtml(prod.type)} • ${escapeHtml(prod.studio)}
+              </p>
+              <h2 class="text-3xl sm:text-4xl font-black text-white">${escapeHtml(prod.title)}</h2>
+              <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-orbit-muted">
+                <span class="px-2 py-0.5 rounded font-bold text-[11px] ${getAgeBadgeClasses(prod.ageRating)}">${escapeHtml(prod.ageRating)}</span>
+                <span>${prod.releaseYear}</span>
+                <span>•</span>
+                <span>${prod.seasons.length > 1 ? `${prod.seasons.length} Temporadas` : '1 Temporada'}</span>
+                <span>•</span>
+                <span>${escapeHtml(prod.durationSummary)}</span>
+              </div>
+              <p class="text-xs text-white/75">
+                Categorias: ${escapeHtml(prod.categories.join(', '))}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-5 sm:p-7 space-y-6">
+          <p class="text-sm sm:text-base text-white/90 leading-relaxed">
+            ${escapeHtml(prod.synopsis)}
+          </p>
+
+          <!-- Botões principais Assistir / Minha Lista -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              onclick="openPlayer('${prod.id}', '${primaryEpisodeId}')"
+              class="w-full py-3.5 px-4 rounded-xl bg-orbit-red hover:bg-orbit-redDark text-white font-black text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition"
+            >
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <span>${savedProgress ? 'CONTINUAR ASSISTINDO' : 'ASSISTIR AGORA (GRATUITO)'}</span>
+            </button>
+
+            <button
+              onclick="toggleMyList('${prod.id}')"
+              class="w-full py-3.5 px-4 rounded-xl bg-orbit-surface hover:bg-orbit-card border border-orbit-border text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition"
+            >
+              <span>${isSaved ? 'SALVO NA MINHA LISTA' : 'ADICIONAR À MINHA LISTA'}</span>
+            </button>
+          </div>
+
+          <!-- Sistema de Avaliação (Gostei / Amei) -->
+          <div class="p-4 rounded-2xl bg-orbit-surface border border-orbit-border flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-extrabold uppercase tracking-wider text-white">Avalie esta produção</p>
+              <p class="text-[11px] text-orbit-muted">Reagindo como ${escapeHtml(profile.name)}</p>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+              <button
+                onclick="toggleProductionReaction('${prod.id}', 'like')"
+                class="flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-extrabold active:scale-95 transition ${
+                  currentReaction === 'like'
+                    ? 'bg-white text-orbit-black border-white'
+                    : 'bg-orbit-card text-white border-orbit-border hover:border-white/40'
+                }"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3H14zM7 22H4a2 2 0 01-2-2v-7a2 2 0 012-2h3" />
+                </svg>
+                <span>Gostei (${ratingRecord.likes})</span>
+              </button>
+
+              <button
+                onclick="toggleProductionReaction('${prod.id}', 'love')"
+                class="flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-extrabold active:scale-95 transition ${
+                  currentReaction === 'love'
+                    ? 'bg-orbit-red text-white border-orbit-red'
+                    : 'bg-orbit-card text-white border-orbit-border hover:border-orbit-red/60'
+                }"
+              >
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+                <span>Amei (${ratingRecord.loves})</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Seletor de temporadas -->
+          ${prod.seasons.length > 1 ? `
+            <div class="space-y-2 pt-1">
+              <p class="text-xs font-extrabold uppercase tracking-wider text-orbit-muted">Temporadas</p>
+              <div class="flex flex-wrap gap-2">
+                ${prod.seasons.map(season => {
+                  const active = season.seasonNumber === activeSeason.seasonNumber;
+                  return `
+                    <button
+                      onclick="selectDetailSeason(${season.seasonNumber})"
+                      class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition ${
+                        active
+                          ? 'bg-orbit-red text-white'
+                          : 'bg-orbit-surface text-orbit-muted border border-orbit-border hover:text-white'
+                      }"
+                    >
+                      ${escapeHtml(season.title)}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Lista de episódios -->
+          <div class="space-y-3 pt-1">
+            <h3 class="text-lg font-extrabold text-white">Episódios (${episodes.length})</h3>
+            ${episodes.length === 0 ? `
+              <p class="text-xs text-orbit-muted p-4 rounded-xl bg-orbit-surface border border-orbit-border">
+                Nenhum episódio cadastrado nesta temporada ainda. Adicione pelo Painel ORBIT STUDIOS na aba Perfil.
+              </p>
+            ` : `
+              <div class="space-y-3">
+                ${episodes.map(ep => {
+                  const hasVideo = Boolean(ep.videoUrl && ep.videoUrl.trim());
+                  return `
+                    <div
+                      onclick="openPlayer('${prod.id}', '${ep.id}')"
+                      class="flex flex-col sm:flex-row gap-3.5 p-3.5 rounded-xl bg-orbit-surface hover:bg-orbit-card border border-orbit-border cursor-pointer transition"
+                    >
+                      <div class="w-full sm:w-40 h-24 rounded-lg bg-orbit-black border border-orbit-border flex flex-col items-center justify-center p-2 shrink-0">
+                        <span class="text-[10px] font-bold text-white/75 text-center">${escapeHtml(ep.thumbnailPlaceholder)}</span>
+                        <span class="mt-1 px-2 py-0.5 rounded bg-orbit-red text-[10px] font-extrabold text-white">
+                          ${hasVideo ? 'REPRODUZIR' : 'SEM MÍDIA'}
+                        </span>
+                      </div>
+
+                      <div class="flex-1 min-w-0 space-y-1">
+                        <div class="flex items-start justify-between gap-2">
+                          <h4 class="text-sm sm:text-base font-bold text-white">
+                            ${ep.episodeNumber}. ${escapeHtml(ep.title)}
+                          </h4>
+                          <span class="text-xs font-semibold text-orbit-muted shrink-0">${ep.durationMinutes} min</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-orbit-muted leading-relaxed">
+                          ${escapeHtml(ep.synopsis)}
+                        </p>
+                        ${!hasVideo ? `
+                          <p class="text-[11px] font-bold text-orbit-red pt-0.5">
+                            Mídia pendente • O player exibirá aviso transparente sem simular reprodução.
+                          </p>
+                        ` : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+
+          <!-- Sistema de Comentários por Episódio -->
+          ${allEpisodes.length > 0 ? `
+            <div class="p-4 sm:p-5 rounded-2xl bg-orbit-surface border border-orbit-border space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-black text-white">Comentários por Episódio</h3>
+                  <p class="text-xs text-orbit-muted">Compartilhe sua opinião com o perfil ${escapeHtml(profile.name)}</p>
+                </div>
+
+                <select
+                  onchange="selectCommentEpisode(this.value)"
+                  class="rounded-xl bg-orbit-black border border-orbit-border px-3 py-2 text-xs font-bold text-white focus:border-orbit-red focus:outline-none"
+                >
+                  ${allEpisodes.map(ep => `
+                    <option value="${ep.id}" ${ep.id === selectedCommentEp?.id ? 'selected' : ''}>
+                      T${ep.seasonNumber}:E${ep.episodeNumber} — ${escapeHtml(ep.title)}
+                    </option>
+                  `).join('')}
+                </select>
+              </div>
+
+              <div class="flex gap-2">
+                <input
+                  id="episodeCommentInput"
+                  type="text"
+                  maxlength="280"
+                  placeholder="Comentar sobre ${escapeHtmlAttr(selectedCommentEp?.title || 'este episódio')}..."
+                  class="flex-1 rounded-xl bg-orbit-black border border-orbit-border focus:border-orbit-red focus:outline-none px-3.5 py-2.5 text-xs sm:text-sm text-white"
+                />
+                <button
+                  onclick="submitEpisodeComment('${prod.id}')"
+                  class="px-4 py-2.5 rounded-xl bg-orbit-red hover:bg-orbit-redDark text-white text-xs font-extrabold uppercase shrink-0 active:scale-95 transition"
+                >
+                  Enviar
+                </button>
+              </div>
+
+              ${episodeComments.length === 0 ? `
+                <p class="text-xs text-orbit-muted text-center py-4">
+                  Nenhum comentário neste episódio ainda. Seja o primeiro a comentar!
+                </p>
+              ` : `
+                <div class="space-y-2.5">
+                  ${episodeComments.map(cmt => {
+                    const isMine = cmt.profileId === profile.id;
+                    return `
+                      <div class="p-3 rounded-xl bg-orbit-black border border-orbit-border flex items-start gap-3">
+                        <span class="w-8 h-8 rounded-full ${getAvatarBgClass(cmt.authorColorId)} text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                          ${escapeHtml((cmt.authorName || 'O').charAt(0).toUpperCase())}
+                        </span>
+                        <div class="flex-1 min-w-0">
+                          <div class="flex items-center justify-between gap-2">
+                            <p class="text-xs font-extrabold text-white truncate">${escapeHtml(cmt.authorName)}</p>
+                            <span class="text-[10px] text-orbit-muted shrink-0">${escapeHtml(cmt.createdAt || '')}</span>
+                          </div>
+                          <p class="text-xs sm:text-sm text-white/90 mt-1 break-words leading-relaxed">${escapeHtml(cmt.text)}</p>
+                        </div>
+                        ${isMine ? `
+                          <button
+                            onclick="deleteEpisodeComment('${prod.id}', '${selectedCommentEp.id}', '${cmt.id}')"
+                            title="Excluir comentário"
+                            class="text-[11px] font-bold text-orbit-muted hover:text-orbit-red px-1.5 py-1 shrink-0"
+                          >
+                            Excluir
+                          </button>
+                        ` : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. PLAYER DE VÍDEO REAL (HTML5 <video> + CONTROLES + PROGRESSO)
+    // =========================================================================
+    let progressSaveTimer = null;
+
+    function openPlayer(productionId, episodeId) {
+      const prod = getProductionById(productionId);
+      if (!prod) return;
+      const episodes = getAllEpisodes(prod);
+      const targetEp = episodes.find(e => e.id === episodeId) || episodes[0];
+      if (!targetEp) {
+        showToast('Cadastre um episódio antes de abrir o player.');
+        return;
+      }
+
+      state.playerState.productionId = prod.id;
+      state.playerState.episodeId = targetEp.id;
+
+      document.getElementById('playerModal').classList.remove('hidden');
+      document.getElementById('playerModal').scrollTop = 0;
+
+      loadEpisodeIntoPlayer(prod, targetEp);
+    }
+
+    function loadEpisodeIntoPlayer(prod, ep) {
+      state.playerState.episodeId = ep.id;
+
+      document.getElementById('playerProductionTitle').textContent = prod.title;
+      document.getElementById('playerEpisodeSubtitle').textContent =
+        `T${ep.seasonNumber}:E${ep.episodeNumber} • ${ep.title} (${ep.durationMinutes} min)`;
+
+      const episodes = getAllEpisodes(prod);
+      const currentIdx = episodes.findIndex(item => item.id === ep.id);
+      const nextEp = currentIdx >= 0 && currentIdx < episodes.length - 1 ? episodes[currentIdx + 1] : null;
+
+      const nextBtn = document.getElementById('nextEpisodeBtn');
+      nextBtn.disabled = !nextEp;
+      nextBtn.title = nextEp ? `Próximo: ${nextEp.title}` : 'Último episódio disponível';
+
+      document.getElementById('autoplayStatusBadge').textContent =
+        state.autoplayNext ? 'Autoplay: ATIVADO' : 'Autoplay: DESATIVADO';
+
+      renderPlayerEpisodeList(prod, ep.id);
+
+      const videoEl = document.getElementById('orbitVideoElement');
+      const unavailableOverlay = document.getElementById('playerUnavailableOverlay');
+      const unavailableReason = document.getElementById('playerUnavailableReason');
+
+      document.getElementById('progressSlider').value = 0;
+      document.getElementById('currentTimeLabel').textContent = '00:00';
+      document.getElementById('durationTimeLabel').textContent = '00:00';
+      setPlayPauseUI(false);
+
+      if (!ep.videoUrl || !ep.videoUrl.trim()) {
+        videoEl.pause();
+        videoEl.removeAttribute('src');
+        videoEl.load();
+        unavailableReason.textContent =
+          'Este episódio ainda não possui URL de vídeo autorizada no catálogo da ORBIT STUDIOS. Nenhuma reprodução simulada é executada.';
+        unavailableOverlay.classList.remove('hidden');
+        return;
+      }
+
+      unavailableOverlay.classList.add('hidden');
+      videoEl.src = ep.videoUrl;
+      videoEl.volume = parseFloat(document.getElementById('volumeSlider').value || '1');
+      videoEl.load();
+
+      const bucket = getActiveProfileBucket();
+      const saved = bucket.continueWatching[prod.id];
+      const resumeSec = saved && saved.episodeId === ep.id && saved.positionSec > 2 ? saved.positionSec : 0;
+
+      const onLoadedMetadata = () => {
+        if (resumeSec > 0 && isFinite(videoEl.duration) && resumeSec < videoEl.duration - 3) {
+          videoEl.currentTime = resumeSec;
+        }
+        updateProgressUI();
+        videoEl.play().catch(() => {
+          setPlayPauseUI(false);
+        });
+        videoEl.removeEventListener('loadedmetadata', onLoadedMetadata);
+      };
+
+      videoEl.addEventListener('loadedmetadata', onLoadedMetadata);
+    }
+
+    function renderPlayerEpisodeList(prod, activeEpisodeId) {
+      const episodes = getAllEpisodes(prod);
+      const listEl = document.getElementById('playerEpisodeList');
+      listEl.innerHTML = episodes.map(ep => {
+        const isCurrent = ep.id === activeEpisodeId;
+        const hasVideo = Boolean(ep.videoUrl && ep.videoUrl.trim());
+        return `
+          <button
+            onclick="openPlayer('${prod.id}', '${ep.id}')"
+            class="w-full text-left p-3 rounded-xl border flex items-center justify-between gap-3 transition ${
+              isCurrent
+                ? 'bg-orbit-red/15 border-orbit-red text-white'
+                : 'bg-orbit-surface border-orbit-border text-white hover:bg-orbit-card'
+            }"
+          >
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold ${isCurrent ? 'text-orbit-red' : 'text-orbit-muted'}">
+                TEMPORADA ${ep.seasonNumber} • EPISÓDIO ${ep.episodeNumber}
+              </p>
+              <p class="text-sm font-bold text-white truncate">${escapeHtml(ep.title)}</p>
+              <p class="text-xs text-orbit-muted">
+                ${ep.durationMinutes} min ${!hasVideo ? '• Sem vídeo disponível' : ''}
+              </p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
+              isCurrent ? 'bg-orbit-red text-white' : 'bg-orbit-card text-white'
+            }">
+              ${isCurrent ? 'ASSISTINDO' : 'SELECIONAR'}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function togglePlayPause() {
+      const videoEl = document.getElementById('orbitVideoElement');
+      if (!videoEl.src) return;
+      if (videoEl.paused) {
+        videoEl.play().catch(() => {
+          showToast('Toque novamente para iniciar a reprodução.');
+        });
+      } else {
+        videoEl.pause();
+      }
+    }
+
+    function setPlayPauseUI(playing) {
+      const textEl = document.getElementById('playPauseText');
+      const iconEl = document.getElementById('playPauseIcon');
+      if (playing) {
+        textEl.textContent = 'Pausar';
+        iconEl.innerHTML = `<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z" /></svg>`;
+      } else {
+        textEl.textContent = 'Reproduzir';
+        iconEl.innerHTML = `<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>`;
+      }
+    }
+
+    function handleSeekInput(sliderVal) {
+      const videoEl = document.getElementById('orbitVideoElement');
+      if (!isFinite(videoEl.duration) || videoEl.duration <= 0) return;
+      const ratio = parseFloat(sliderVal) / 1000;
+      videoEl.currentTime = ratio * videoEl.duration;
+      updateProgressUI();
+      saveCurrentWatchProgress(false);
+    }
+
+    function updateProgressUI() {
+      const videoEl = document.getElementById('orbitVideoElement');
+      const slider = document.getElementById('progressSlider');
+      const curLabel = document.getElementById('currentTimeLabel');
+      const durLabel = document.getElementById('durationTimeLabel');
+
+      const cur = isFinite(videoEl.currentTime) ? videoEl.currentTime : 0;
+      const dur = isFinite(videoEl.duration) && videoEl.duration > 0 ? videoEl.duration : 0;
+
+      curLabel.textContent = formatTime(cur);
+      durLabel.textContent = formatTime(dur);
+      slider.value = dur > 0 ? Math.min(1000, Math.max(0, Math.round((cur / dur) * 1000))) : 0;
+    }
+
+    function handleVolumeChange(val) {
+      const videoEl = document.getElementById('orbitVideoElement');
+      const vol = Math.min(1, Math.max(0, parseFloat(val)));
+      videoEl.volume = vol;
+      videoEl.muted = vol === 0;
+      updateVolumeUI(vol, videoEl.muted);
+    }
+
+    function toggleMute() {
+      const videoEl = document.getElementById('orbitVideoElement');
+      const slider = document.getElementById('volumeSlider');
+      videoEl.muted = !videoEl.muted;
+      if (!videoEl.muted && videoEl.volume === 0) {
+        videoEl.volume = 0.8;
+        slider.value = 0.8;
+      }
+      updateVolumeUI(videoEl.volume, videoEl.muted);
+    }
+
+    function updateVolumeUI(vol, muted) {
+      const effectiveVol = muted ? 0 : vol;
+      const pct = Math.round(effectiveVol * 100);
+      document.getElementById('volumePercentLabel').textContent = `${pct}%`;
+      const iconEl = document.getElementById('volumeIcon');
+      if (effectiveVol === 0) {
+        iconEl.innerHTML = `<svg class="w-5 h-5 text-orbit-red" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" /></svg>`;
+      } else {
+        iconEl.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" /></svg>`;
+      }
+    }
+
+    function playNextEpisode() {
+      const prod = getProductionById(state.playerState.productionId);
+      if (!prod) return;
+      const episodes = getAllEpisodes(prod);
+      const idx = episodes.findIndex(e => e.id === state.playerState.episodeId);
+      if (idx >= 0 && idx < episodes.length - 1) {
+        saveCurrentWatchProgress(true);
+        loadEpisodeIntoPlayer(prod, episodes[idx + 1]);
+      }
+    }
+
+    function toggleEpisodeDrawer() {
+      const drawer = document.getElementById('playerEpisodeDrawer');
+      drawer.classList.toggle('hidden');
+    }
+
+    function togglePlayerFullscreen() {
+      const container = document.getElementById('playerModalContainer');
+      const videoEl = document.getElementById('orbitVideoElement');
+      const labelEl = document.getElementById('fullscreenBtnLabel');
+
+      const isAlreadyFull =
+        Boolean(document.fullscreenElement || document.webkitFullscreenElement) ||
+        state.playerState.isPseudoFullscreen;
+
+      if (isAlreadyFull) {
+        state.playerState.isPseudoFullscreen = false;
+        container.classList.remove('player-pseudo-fullscreen');
+        labelEl.textContent = 'Tela cheia';
+        if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+        return;
+      }
+
+      const requestFull =
+        container.requestFullscreen ||
+        container.webkitRequestFullscreen ||
+        videoEl.requestFullscreen ||
+        videoEl.webkitRequestFullscreen;
+
+      if (requestFull) {
+        const target = requestFull.toString().includes('video') ? videoEl : container;
+        const promise = requestFull.call(target);
+        if (promise && typeof promise.catch === 'function') {
+          promise.catch(() => {
+            state.playerState.isPseudoFullscreen = true;
+            container.classList.add('player-pseudo-fullscreen');
+            labelEl.textContent = 'Sair da tela cheia';
+          });
+        } else {
+          labelEl.textContent = 'Sair da tela cheia';
+        }
+      } else {
+        state.playerState.isPseudoFullscreen = true;
+        container.classList.add('player-pseudo-fullscreen');
+        labelEl.textContent = 'Sair da tela cheia';
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      const labelEl = document.getElementById('fullscreenBtnLabel');
+      const active = Boolean(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        state.playerState.isPseudoFullscreen
+      );
+      labelEl.textContent = active ? 'Sair da tela cheia' : 'Tela cheia';
+    });
+
+    function saveCurrentWatchProgress(forceRefreshHome) {
+      const prodId = state.playerState.productionId;
+      const epId = state.playerState.episodeId;
+      const videoEl = document.getElementById('orbitVideoElement');
+      if (!prodId || !epId || !isFinite(videoEl.duration) || videoEl.duration <= 0) return;
+
+      const pos = videoEl.currentTime || 0;
+      const dur = videoEl.duration;
+      const bucket = getActiveProfileBucket();
+
+      if (pos >= 2 && pos < dur * 0.96) {
+        bucket.continueWatching[prodId] = {
+          productionId: prodId,
+          episodeId: epId,
+          positionSec: pos,
+          durationSec: dur,
+          updatedAt: Date.now()
+        };
+      } else if (pos >= dur * 0.96) {
+        delete bucket.continueWatching[prodId];
+      }
+      persistProfiles();
+      if (forceRefreshHome && state.currentTab === 'home') {
+        renderCurrentTab();
+      }
+    }
+
+    function closePlayer() {
+      saveCurrentWatchProgress(true);
+      const videoEl = document.getElementById('orbitVideoElement');
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.load();
+
+      state.playerState.isPseudoFullscreen = false;
+      document.getElementById('playerModalContainer').classList.remove('player-pseudo-fullscreen');
+      document.getElementById('fullscreenBtnLabel').textContent = 'Tela cheia';
+      document.getElementById('playerModal').classList.add('hidden');
+
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    (function bindVideoEvents() {
+      const videoEl = document.getElementById('orbitVideoElement');
+
+      videoEl.addEventListener('play', () => setPlayPauseUI(true));
+      videoEl.addEventListener('pause', () => {
+        setPlayPauseUI(false);
+        saveCurrentWatchProgress(false);
+      });
+
+      videoEl.addEventListener('timeupdate', () => {
+        updateProgressUI();
+        if (!progressSaveTimer) {
+          progressSaveTimer = setTimeout(() => {
+            saveCurrentWatchProgress(false);
+            progressSaveTimer = null;
+          }, 3000);
+        }
+      });
+
+      videoEl.addEventListener('ended', () => {
+        setPlayPauseUI(false);
+        saveCurrentWatchProgress(true);
+        const prod = getProductionById(state.playerState.productionId);
+        if (!prod) return;
+        const episodes = getAllEpisodes(prod);
+        const idx = episodes.findIndex(e => e.id === state.playerState.episodeId);
+        if (state.autoplayNext && idx >= 0 && idx < episodes.length - 1) {
+          showToast('Iniciando próximo episódio...');
+          loadEpisodeIntoPlayer(prod, episodes[idx + 1]);
+        }
+      });
+
+      videoEl.addEventListener('error', () => {
+        if (!videoEl.getAttribute('src')) return;
+        setPlayPauseUI(false);
+        const overlay = document.getElementById('playerUnavailableOverlay');
+        const reason = document.getElementById('playerUnavailableReason');
+        reason.textContent =
+          'Não foi possível carregar o fluxo de vídeo neste momento. Verifique sua conexão de internet ou tente outro episódio.';
+        overlay.classList.remove('hidden');
+      });
+    })();
+
+    // =========================================================================
+    // 10. BUSCA FUNCIONAL
+    // =========================================================================
+    function buildSearchView() {
+      const quickFilters = [
+        'ENTRE NÓS',
+        'O DESTINO',
+        'Série',
+        'Filme',
+        'ORBIT STUDIOS',
+        'Drama Adolescente',
+        'Ficção Científica',
+        'Mistério'
+      ];
+
+      const q = (state.searchQuery || '').trim().toLowerCase();
+      const filtered = !q
+        ? CATALOG_DATA
+        : CATALOG_DATA.filter(item =>
+            item.title.toLowerCase().includes(q) ||
+            item.type.toLowerCase().includes(q) ||
+            item.studio.toLowerCase().includes(q) ||
+            item.synopsis.toLowerCase().includes(q) ||
+            item.categories.some(cat => cat.toLowerCase().includes(q))
+          );
+
+      return `
+        <div class="px-4 pt-5 space-y-4">
+          <div>
+            <h1 class="text-2xl font-black text-white">Buscar</h1>
+            <p class="text-xs text-orbit-muted">Pesquise por série, filme, categoria ou produção</p>
+          </div>
+
+          <div>
+            <input
+              type="search"
+              value="${escapeHtmlAttr(state.searchQuery)}"
+              oninput="handleSearchInput(this.value)"
+              placeholder="Digite o nome da série, filme, categoria ou produção..."
+              class="w-full rounded-xl bg-orbit-surface border border-orbit-border focus:border-orbit-red focus:outline-none px-4 py-3 text-sm text-white placeholder-orbit-muted"
+            />
+          </div>
+
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            ${quickFilters.map(tag => {
+              const active = state.searchQuery.toLowerCase() === tag.toLowerCase();
+              return `
+                <button
+                  onclick="applyQuickFilter('${escapeHtmlAttr(tag)}')"
+                  class="px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 transition ${
+                    active
+                      ? 'bg-orbit-red text-white'
+                      : 'bg-orbit-surface text-orbit-muted border border-orbit-border hover:text-white'
+                  }"
+                >
+                  ${escapeHtml(tag)}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          ${filtered.length === 0 ? `
+            <div class="py-16 text-center space-y-2">
+              <p class="text-sm font-bold text-white">Nenhuma produção encontrada</p>
+              <p class="text-xs text-orbit-muted">Tente buscar por "ENTRE NÓS", "O DESTINO", "Série", "Filme" ou "ORBIT STUDIOS".</p>
+            </div>
+          ` : `
+            <div class="space-y-3 pt-1">
+              ${filtered.map(prod => `
+                <div
+                  onclick="openDetailModal('${prod.id}')"
+                  class="flex gap-3.5 p-3 rounded-xl bg-orbit-surface hover:bg-orbit-card border border-orbit-border cursor-pointer transition"
+                >
+                  <div class="w-20 h-28 rounded-lg overflow-hidden bg-gradient-to-b ${prod.accentGradient} border border-white/15 flex items-center justify-center shrink-0">
+                    ${renderPosterMedia(prod)}
+                  </div>
+                  <div class="flex-1 min-w-0 flex flex-col justify-between">
+                    <div>
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-extrabold tracking-wider uppercase text-orbit-red">${escapeHtml(prod.studio)}</span>
+                        <span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${getAgeBadgeClasses(prod.ageRating)}">${escapeHtml(prod.ageRating)}</span>
+                      </div>
+                      <h3 class="text-base font-black text-white truncate mt-0.5">${escapeHtml(prod.title)}</h3>
+                      <p class="text-xs text-orbit-muted line-clamp-2 mt-0.5">${escapeHtml(prod.synopsis)}</p>
+                    </div>
+                    <p class="text-[11px] font-semibold text-white/75 mt-1">
+                      ${escapeHtml(prod.type)} • ${escapeHtml(prod.categories.join(', '))}
+                    </p>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function handleSearchInput(val) {
+      state.searchQuery = val;
+      const main = document.getElementById('mainContent');
+      const input = main.querySelector('input[type="search"]');
+      const cursorPos = input ? input.selectionStart : null;
+      main.innerHTML = buildSearchView();
+      const newInput = main.querySelector('input[type="search"]');
+      if (newInput && cursorPos !== null) {
+        newInput.focus();
+        try {
+          newInput.setSelectionRange(cursorPos, cursorPos);
+        } catch (e) {}
+      }
+    }
+
+    function applyQuickFilter(tag) {
+      state.searchQuery = state.searchQuery.toLowerCase() === tag.toLowerCase() ? '' : tag;
+      renderCurrentTab();
+    }
+
+    // =========================================================================
+    // 11. MINHA LISTA (FAVORITOS INDIVIDUAIS DO PERFIL ATIVO)
+    // =========================================================================
+    function buildMyListView() {
+      const profile = getActiveProfile();
+      const bucket = getActiveProfileBucket();
+      const savedProductions = bucket.myListIds
+        .map(id => getProductionById(id))
+        .filter(Boolean);
+
+      return `
+        <div class="px-4 pt-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h1 class="text-2xl font-black text-white">Minha lista</h1>
+              <p class="text-xs text-orbit-muted">Favoritos de <strong class="text-white">${escapeHtml(profile.name)}</strong></p>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-orbit-surface border border-orbit-border text-xs font-bold text-white">
+              ${savedProductions.length} ${savedProductions.length === 1 ? 'item' : 'itens'}
+            </span>
+          </div>
+
+          ${savedProductions.length === 0 ? `
+            <div class="py-16 px-4 text-center rounded-2xl bg-orbit-surface border border-orbit-border space-y-2">
+              <p class="text-base font-extrabold text-white">Sua lista está vazia</p>
+              <p class="text-xs sm:text-sm text-orbit-muted max-w-sm mx-auto">
+                Adicione produções aos favoritos na tela inicial ou na página de detalhes para acessá-las aqui a qualquer momento.
+              </p>
+              <button
+                onclick="navigateTab('home')"
+                class="mt-3 px-5 py-2.5 rounded-xl bg-orbit-red text-white text-xs font-extrabold uppercase tracking-wider active:scale-95 transition"
+              >
+                Explorar catálogo
+              </button>
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${savedProductions.map(prod => {
+                const firstEpId = getAllEpisodes(prod)[0]?.id || '';
+                return `
+                  <div class="p-3.5 rounded-xl bg-orbit-surface border border-orbit-border flex items-center gap-3.5">
+                    <div
+                      onclick="openDetailModal('${prod.id}')"
+                      class="w-16 h-24 rounded-lg overflow-hidden bg-gradient-to-b ${prod.accentGradient} border border-white/15 flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      ${renderPosterMedia(prod)}
+                    </div>
+
+                    <div
+                      onclick="openDetailModal('${prod.id}')"
+                      class="flex-1 min-w-0 cursor-pointer"
+                    >
+                      <span class="text-[10px] font-extrabold uppercase tracking-wider text-orbit-red">${escapeHtml(prod.studio)}</span>
+                      <h3 class="text-base font-black text-white truncate">${escapeHtml(prod.title)}</h3>
+                      <p class="text-xs text-orbit-muted truncate">${escapeHtml(prod.type)} • ${escapeHtml(prod.durationSummary)}</p>
+                      <div class="flex gap-2 mt-2.5">
+                        <button
+                          onclick="event.stopPropagation(); openPlayer('${prod.id}', '${firstEpId}')"
+                          class="px-3 py-1.5 rounded-lg bg-orbit-red text-white text-xs font-bold active:scale-95 transition"
+                        >
+                          Assistir
+                        </button>
+                        <button
+                          onclick="toggleMyList('${prod.id}', event)"
+                          class="px-3 py-1.5 rounded-lg bg-orbit-card border border-orbit-border text-orbit-muted hover:text-white text-xs font-semibold active:scale-95 transition"
+                        >
+                          Remover
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 12. PERFIL + CONFIGURAÇÕES + PAINEL ADMINISTRATIVO ORBIT STUDIOS
+    // =========================================================================
+    function buildProfileView() {
+      const profile = getActiveProfile();
+      const selectedProd = getProductionById(state.adminSelectedProdId) || CATALOG_DATA[0];
+      if (selectedProd && state.adminSelectedProdId !== selectedProd.id) {
+        state.adminSelectedProdId = selectedProd.id;
+      }
+
+      return `
+        <div class="px-4 pt-5 space-y-6">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h1 class="text-2xl font-black text-white">Perfil</h1>
+              <p class="text-xs text-orbit-muted">Gerencie sua conta gratuita, preferências e catálogo</p>
+            </div>
+
+            <button
+              onclick="openProfileGate()"
+              class="px-3.5 py-2 rounded-xl bg-orbit-surface hover:bg-orbit-card border border-orbit-border text-xs font-extrabold text-white active:scale-95 transition"
+            >
+              Trocar Perfil
+            </button>
+          </div>
+
+          <!-- Cartão do perfil ativo -->
+          <section class="p-4 rounded-2xl bg-orbit-surface border border-orbit-border space-y-3">
+            <div class="flex items-center gap-3.5">
+              <div class="w-14 h-14 rounded-2xl ${getAvatarBgClass(profile.colorId)} text-white font-black text-xl flex items-center justify-center shrink-0">
+                ${escapeHtml(profile.name.charAt(0).toUpperCase() || 'O')}
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-base font-black text-white truncate">${escapeHtml(profile.name)}</p>
+                <p class="text-xs font-bold text-orbit-red">${APP_INFO.accessModel}</p>
+              </div>
+            </div>
+
+            <div class="pt-1 flex gap-2">
+              <input
+                id="profileNameInput"
+                type="text"
+                maxlength="24"
+                value="${escapeHtmlAttr(profile.name)}"
+                placeholder="Nome do perfil"
+                class="flex-1 rounded-xl bg-orbit-black border border-orbit-border focus:border-orbit-red focus:outline-none px-3.5 py-2.5 text-sm text-white"
+              />
+              <button
+                onclick="saveActiveProfileName()"
+                class="px-4 py-2.5 rounded-xl bg-orbit-red hover:bg-orbit-redDark text-white text-xs font-extrabold uppercase active:scale-95 transition"
+              >
+                Salvar
+              </button>
+            </div>
+
+            ${state.profiles.length > 1 ? `
+              <div class="pt-1 flex justify-end">
+                <button
+                  onclick="deleteCurrentProfile()"
+                  class="text-[11px] font-bold text-orbit-muted hover:text-orbit-red transition"
+                >
+                  Excluir este perfil
+                </button>
+              </div>
+            ` : ''}
+          </section>
+
+          <!-- Painel Administrativo Visual ORBIT STUDIOS -->
+          <section class="p-4 sm:p-5 rounded-2xl bg-orbit-surface border border-orbit-red/65 space-y-4 shadow-lg">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="px-2 py-0.5 rounded bg-orbit-red text-[10px] font-black tracking-wider uppercase text-white">
+                  ORBIT STUDIOS
+                </span>
+                <h2 class="text-lg font-black text-white mt-1">Painel Administrativo</h2>
+                <p class="text-xs text-orbit-muted">
+                  Cadastre produções, temporadas e episódios, troque capas e gerencie lançamentos direto pelo celular.
+                </p>
+              </div>
+
+              <button
+                onclick="toggleAdminPanel()"
+                class="px-3.5 py-2 rounded-xl text-xs font-extrabold uppercase shrink-0 active:scale-95 transition ${
+                  state.adminPanelOpen
+                    ? 'bg-orbit-card text-white border border-orbit-border'
+                    : 'bg-orbit-red text-white'
+                }"
+              >
+                ${state.adminPanelOpen ? 'Ocultar' : 'Gerenciar'}
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+              <button
+                onclick="exportUpdatedHtmlFile()"
+                class="py-2.5 px-3 rounded-xl bg-orbit-red hover:bg-orbit-redDark text-white text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition"
+              >
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Exportar HTML Atualizado</span>
+              </button>
+
+              <button
+                onclick="openJsonModal()"
+                class="py-2.5 px-3 rounded-xl bg-orbit-card hover:bg-orbit-border border border-orbit-border text-white text-xs font-bold active:scale-95 transition"
+              >
+                Backup JSON
+              </button>
+
+              <button
+                onclick="restoreDefaultCatalog()"
+                class="py-2.5 px-3 rounded-xl bg-orbit-card hover:bg-orbit-border border border-orbit-border text-orbit-muted hover:text-white text-xs font-bold active:scale-95 transition"
+              >
+                Restaurar Padrão
+              </button>
+            </div>
+
+            ${state.adminPanelOpen ? buildAdminPanelBody(selectedProd) : ''}
+          </section>
+
+          <!-- Configurações e preferências -->
+          <section class="p-4 rounded-2xl bg-orbit-surface border border-orbit-border space-y-4">
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-white">Configurações e Preferências</h2>
+
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <p class="text-sm font-bold text-white">Próximo episódio automático</p>
+                <p class="text-xs text-orbit-muted">Inicia o próximo episódio ao encerrar o atual</p>
+              </div>
+              <button
+                onclick="toggleAutoplayPref()"
+                class="w-12 h-7 rounded-full p-1 transition ${state.autoplayNext ? 'bg-orbit-red' : 'bg-orbit-card border border-orbit-border'}"
+              >
+                <div class="w-5 h-5 rounded-full bg-white transition transform ${state.autoplayNext ? 'translate-x-5' : 'translate-x-0'}"></div>
+              </button>
+            </div>
+
+            <div class="border-t border-orbit-border pt-4 flex items-center justify-between gap-3">
+              <div>
+                <p class="text-sm font-bold text-white">HD apenas no Wi-Fi</p>
+                <p class="text-xs text-orbit-muted">Preferência de economia de dados em redes móveis</p>
+              </div>
+              <button
+                onclick="toggleWifiHdPref()"
+                class="w-12 h-7 rounded-full p-1 transition ${state.wifiOnlyHd ? 'bg-orbit-red' : 'bg-orbit-card border border-orbit-border'}"
+              >
+                <div class="w-5 h-5 rounded-full bg-white transition transform ${state.wifiOnlyHd ? 'translate-x-5' : 'translate-x-0'}"></div>
+              </button>
+            </div>
+
+            <div class="border-t border-orbit-border pt-4 flex items-center justify-between gap-3">
+              <div>
+                <p class="text-sm font-bold text-white">Limpar "Continue assistindo"</p>
+                <p class="text-xs text-orbit-muted">Remove o histórico de progresso de ${escapeHtml(profile.name)}</p>
+              </div>
+              <button
+                onclick="clearContinueWatching()"
+                class="px-3 py-2 rounded-lg bg-orbit-card hover:bg-orbit-border border border-orbit-border text-xs font-bold text-white active:scale-95 transition"
+              >
+                Limpar
+              </button>
+            </div>
+          </section>
+
+          <!-- Informações sobre o aplicativo -->
+          <section class="p-4 rounded-2xl bg-orbit-surface border border-orbit-border space-y-2">
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-white">Sobre o Aplicativo</h2>
+            <p class="text-base font-black text-white">${APP_INFO.appName}</p>
+            <p class="text-xs font-bold text-orbit-red">${APP_INFO.studioName}</p>
+            <p class="text-xs text-orbit-muted leading-relaxed">
+              Plataforma gratuita de streaming criada pela ORBIT STUDIOS com produções originais, séries, filmes e navegação cinematográfica otimizada para Android e dispositivos móveis.
+            </p>
+            <div class="pt-2 border-t border-orbit-border flex items-center justify-between text-xs">
+              <span class="text-orbit-muted">Versão do aplicativo</span>
+              <span class="font-bold text-white">${APP_INFO.version}</span>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function toggleAdminPanel() {
+      state.adminPanelOpen = !state.adminPanelOpen;
+      renderCurrentTab();
+    }
+
+    function selectAdminSection(sectionKey) {
+      state.adminActiveSection = sectionKey;
+      state.adminEditPosterDataUrl = '';
+      state.adminNewEpVideoDataUrl = '';
+      state.adminNewEpVideoFileName = '';
+      renderCurrentTab();
+    }
+
+    function onAdminTargetProductionChange(prodId) {
+      state.adminSelectedProdId = prodId;
+      state.adminEditPosterDataUrl = '';
+      renderCurrentTab();
+    }
+
+    function buildAdminPanelBody(selectedProd) {
+      const subTabs = [
+        { key: 'new_prod', label: '+ Produção' },
+        { key: 'poster', label: 'Capas & Destaques' },
+        { key: 'season', label: '+ Temporada' },
+        { key: 'episode', label: '+ Episódio' }
+      ];
+
+      return `
+        <div class="pt-2 border-t border-orbit-border space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            ${subTabs.map(tab => {
+              const active = state.adminActiveSection === tab.key;
+              return `
+                <button
+                  onclick="selectAdminSection('${tab.key}')"
+                  class="py-2 px-2.5 rounded-xl text-xs font-extrabold transition ${
+                    active
+                      ? 'bg-orbit-red text-white'
+                      : 'bg-orbit-black text-orbit-muted border border-orbit-border hover:text-white'
+                  }"
+                >
+                  ${tab.label}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          ${state.adminActiveSection === 'new_prod' ? buildNewProductionForm() : ''}
+          ${state.adminActiveSection === 'poster' ? buildChangePosterForm(selectedProd) : ''}
+          ${state.adminActiveSection === 'season' ? buildAddSeasonForm(selectedProd) : ''}
+          ${state.adminActiveSection === 'episode' ? buildAddEpisodeForm(selectedProd) : ''}
+        </div>
+      `;
+    }
+
+    function buildNewProductionForm() {
+      const previewSrc = state.adminNewProdPosterDataUrl || '';
+      return `
+        <div class="p-3.5 rounded-xl bg-orbit-black border border-orbit-border space-y-3">
+          <h3 class="text-sm font-black text-white">Cadastrar Nova Série ou Filme</h3>
+
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-orbit-muted">Título da produção *</label>
+            <input id="newProdTitle" type="text" placeholder="Ex.: ALEM DO HORIZONTE" class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none" />
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-orbit-muted">Tipo</label>
+              <select id="newProdType" class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none">
+                <option value="Série">Série</option>
+                <option value="Filme">Filme</option>
+              </select>
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-orbit-muted">Classificação</label>
+              <select id="newProdRating" class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none">
+                <option value="L">L</option>
+                <option value="10">10</option>
+                <option value="12">12</option>
+                <option value="14" selected>14</option>
+                <option value="16">16</option>
+                <option value="18">18</option>
+              </select>
+            </div>
+
+            <div class="space-y-1 col-span-2 sm:col-span-1">
+              <label class="text-xs font-bold text-orbit-muted">Ano</label>
+              <input id="newProdYear" type="number" min="1950" max="2099" value="2026" class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-orbit-muted">Estúdio / Produção</label>
+              <input id="newProdStudio" type="text" value="ORBIT STUDIOS" class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none" />
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-orbit-muted">Categorias (separadas por vírgula)</label>
+              <input id="newProdCategories" type="text" placeholder="Ex.: Drama, Mistério, Ficção" class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-orbit-muted">Sinopse *</label>
+            <textarea id="newProdSynopsis" rows="3" placeholder="Escreva a sinopse oficial..." class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none"></textarea>
+          </div>
+
+          <div class="space-y-2 pt-1 border-t border-orbit-border">
+            <label class="text-xs font-bold text-orbit-muted">Cartaz / Capa (URL ou Galeria do Celular)</label>
+            <input
+              id="newProdPosterUrl"
+              type="url"
+              oninput="handleNewProdUrlInput(this.value)"
+              placeholder="https://exemplo.com/capa.jpg (vazio = placeholder oficial)"
+              class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none"
+            />
+            <div class="flex items-center gap-2">
+              <label class="flex-1 py-2.5 px-3 rounded-xl bg-orbit-card hover:bg-orbit-border border border-orbit-border text-xs font-bold text-white text-center cursor-pointer transition">
+                <span>Escolher imagem da galeria</span>
+                <input type="file" accept="image/*" onchange="handleImageFileUpload(event, 'new_prod')" class="hidden" />
+              </label>
+              ${previewSrc ? `
+                <button onclick="clearNewProdImage()" class="px-3 py-2.5 rounded-xl bg-orbit-card border border-orbit-border text-xs font-bold text-orbit-red">
+                  Limpar
+                </button>
+              ` : ''}
+            </div>
+
+            ${previewSrc ? `
+              <div class="flex items-center gap-3 p-2 rounded-xl bg-orbit-surface border border-orbit-border">
+                <img src="${escapeHtmlAttr(previewSrc)}" alt="Prévia" class="w-14 h-20 object-cover rounded-lg border border-white/15 shrink-0" />
+                <span class="text-xs text-orbit-muted">Prévia da capa pronta para publicar.</span>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1 text-xs font-semibold text-white">
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-orbit-surface border border-orbit-border cursor-pointer">
+              <input id="newProdOriginal" type="checkbox" checked class="accent-orbit-red w-4 h-4" />
+              <span>Original ORBIT</span>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-orbit-surface border border-orbit-border cursor-pointer">
+              <input id="newProdTrending" type="checkbox" checked class="accent-orbit-red w-4 h-4" />
+              <span>Em alta</span>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-orbit-surface border border-orbit-border cursor-pointer">
+              <input id="newProdRelease" type="checkbox" checked class="accent-orbit-red w-4 h-4" />
+              <span>Lançamentos</span>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-orbit-surface border border-orbit-border cursor-pointer">
+              <input id="newProdFeatured" type="checkbox" class="accent-orbit-red w-4 h-4" />
+              <span>Banner principal</span>
+            </label>
+          </div>
+
+          <button
+            onclick="submitNewProduction()"
+            class="w-full py-3 rounded-xl bg-orbit-red hover:bg-orbit-redDark text-white text-xs sm:text-sm font-black uppercase tracking-wide active:scale-95 transition"
+          >
+            Publicar Produção no Catálogo
+          </button>
+        </div>
+      `;
+    }
+
+    function buildChangePosterForm(selectedProd) {
+      if (!selectedProd) return '';
+      const activePreview = state.adminEditPosterDataUrl || selectedProd.posterUrl || '';
+
+      return `
+        <div class="p-3.5 rounded-xl bg-orbit-black border border-orbit-border space-y-3">
+          <h3 class="text-sm font-black text-white">Atualizar Capa, Destaques ou Remover Produção</h3>
+
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-orbit-muted">Selecione a produção</label>
+            <select
+              onchange="onAdminTargetProductionChange(this.value)"
+              class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none"
+            >
+              ${CATALOG_DATA.map(p => `
+                <option value="${p.id}" ${p.id === selectedProd.id ? 'selected' : ''}>
+                  ${escapeHtml(p.title)} (${escapeHtml(p.type)})
+                </option>
+              `).join('')}
+            </select>
+          </div>
+
+          <div class="flex items-center gap-3.5 p-2.5 rounded-xl bg-orbit-surface border border-orbit-border">
+            <div class="w-16 h-24 rounded-lg overflow-hidden border border-white/15 shrink-0 bg-orbit-black">
+              ${activePreview
+                ? `<img src="${escapeHtmlAttr(activePreview)}" alt="Prévia da capa" class="w-full h-full object-cover" />`
+                : `<div class="w-full h-full bg-gradient-to-b ${selectedProd.accentGradient} flex items-center justify-center p-1 text-center"><span class="text-[9px] font-bold text-white/80">PLACEHOLDER</span></div>`
+              }
+            </div>
+            <div class="min-w-0 space-y-1">
+              <p class="text-sm font-extrabold text-white truncate">${escapeHtml(selectedProd.title)}</p>
+              <p class="text-[11px] text-orbit-muted">
+                ${activePreview ? 'Cartaz personalizado ativo' : 'Usando cartaz placeholder estilizado'}
+              </p>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-orbit-muted">URL do cartaz oficial (HTTPS)</label>
+            <input
+              id="editPosterUrlInput"
+              type="url"
+              value="${escapeHtmlAttr(state.adminEditPosterDataUrl || selectedProd.posterUrl || '')}"
+              oninput="handleEditPosterUrlInput(this.value)"
+              placeholder="https://exemplo.com/nova-capa.jpg"
+              class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="py-2.5 px-3 rounded-xl bg-orbit-card hover:bg-orbit-border border border-orbit-border text-xs font-bold text-white text-center cursor-pointer transition">
+              <span>Upload da galeria</span>
+              <input type="file" accept="image/*" onchange="handleImageFileUpload(event, 'edit_poster')" class="hidden" />
+            </label>
+
+            <button
+              onclick="revertToPlaceholderPoster('${selectedProd.id}')"
+              class="py-2.5 px-3 rounded-xl bg-orbit-card hover:bg-orbit-border border border-orbit-border text-xs font-bold text-orbit-muted hover:text-white active:scale-95 transition"
+            >
+              Voltar ao Placeholder
+            </button>
+          </div>
+
+          <!-- Flags de publicação -->
+          <div class="grid grid-cols-2 gap-2 pt-1 text-xs font-semibold text-white">
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-orbit-surface border border-orbit-border cursor-pointer">
+              <input id="editProdTrending" type="checkbox" ${selectedProd.isTrending ? 'checked' : ''} class="accent-orbit-red w-4 h-4" />
+              <span>Em alta</span>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-orbit-surface border border-orbit-border cursor-pointer">
+              <input id="editProdRelease" type="checkbox" ${selectedProd.isNewRelease ? 'checked' : ''} class="accent-orbit-red w-4 h-4" />
+              <span>Lançamentos</span>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-orbit-surface border border-orbit-border cursor-pointer col-span-2">
+              <input id="editProdFeatured" type="checkbox" ${selectedProd.isFeaturedBanner ? 'checked' : ''} class="accent-orbit-red w-4 h-4" />
+              <span>Definir como Banner Principal da Tela Inicial</span>
+            </label>
+          </div>
+
+          <button
+            onclick="saveUpdatedPoster('${selectedProd.id}')"
+            class="w-full py-3 rounded-xl bg-orbit-red hover:bg-orbit-redDark text-white text-xs sm:text-sm font-black uppercase tracking-wide active:scale-95 transition"
+          >
+            Salvar Alterações
+          </button>
+
+          ${CATALOG_DATA.length > 1 ? `
+            <button
+              onclick="deleteProduction('${selectedProd.id}')"
+              class="w-full py-2.5 rounded-xl bg-orbit-surface hover:bg-orbit-card border border-orbit-border text-xs font-bold text-orbit-red transition"
+            >
+              Remover "${escapeHtml(selectedProd.title)}" do Catálogo
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function buildAddSeasonForm(selectedProd) {
+      if (!selectedProd) return '';
+      const nextSeasonNum = (selectedProd.seasons.reduce((max, s) => Math.max(max, s.seasonNumber), 0) || 0) + 1;
+
+      return `
+        <div class="p-3.5 rounded-xl bg-orbit-black border border-orbit-border space-y-3">
+          <h3 class="text-sm font-black text-white">Cadastrar Nova Temporada</h3>
+
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-orbit-muted">Produção</label>
+            <select
+              onchange="onAdminTargetProductionChange(this.value)"
+              class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none"
+            >
+              ${CATALOG_DATA.map(p => `
+                <option value="${p.id}" ${p.id === selectedProd.id ? 'selected' : ''}>
+                  ${escapeHtml(p.title)} (${p.seasons.length} ${p.seasons.length === 1 ? 'temporada' : 'temporadas'})
+                </option>
+              `).join('')}
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-orbit-muted">Número da temporada</label>
+              <input id="newSeasonNumber" type="number" min="1" value="${nextSeasonNum}" class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none" />
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-orbit-muted">Título da temporada</label>
+              <input id="newSeasonTitle" type="text" value="Temporada ${nextSeasonNum}" class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none" />
+            </div>
+          </div>
+
+          <button
+            onclick="submitNewSeason('${selectedProd.id}')"
+            class="w-full py-3 rounded-xl bg-orbit-red hover:bg-orbit-redDark text-white text-xs sm:text-sm font-black uppercase tracking-wide active:scale-95 transition"
+          >
+            Adicionar Temporada
+          </button>
+        </div>
+      `;
+    }
+
+    function buildAddEpisodeForm(selectedProd) {
+      if (!selectedProd) return '';
+      const seasons = selectedProd.seasons.length > 0
+        ? selectedProd.seasons
+        : [{ seasonNumber: 1, title: 'Temporada 1', episodes: [] }];
+      const firstSeason = seasons[0];
+      const nextEpNum = (firstSeason.episodes.reduce((max, e) => Math.max(max, e.episodeNumber), 0) || 0) + 1;
+
+      return `
+        <div class="p-3.5 rounded-xl bg-orbit-black border border-orbit-border space-y-3">
+          <h3 class="text-sm font-black text-white">Cadastrar Novo Episódio</h3>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-orbit-muted">Produção</label>
+              <select
+                onchange="onAdminTargetProductionChange(this.value)"
+                class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none"
+              >
+                ${CATALOG_DATA.map(p => `
+                  <option value="${p.id}" ${p.id === selectedProd.id ? 'selected' : ''}>
+                    ${escapeHtml(p.title)}
+                  </option>
+                `).join('')}
+              </select>
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-orbit-muted">Temporada</label>
+              <select
+                id="newEpisodeSeasonSelect"
+                class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none"
+              >
+                ${seasons.map(s => `
+                  <option value="${s.seasonNumber}">${escapeHtml(s.title)} (T${s.seasonNumber})</option>
+                `).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-orbit-muted">Número do episódio</label>
+              <input id="newEpisodeNumber" type="number" min="1" value="${nextEpNum}" class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none" />
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-xs font-bold text-orbit-muted">Duração (minutos)</label>
+              <input id="newEpisodeDuration" type="number" min="1" value="45" class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-orbit-muted">Título do episódio *</label>
+            <input id="newEpisodeTitle" type="text" placeholder="Ex.: O Reencontro" class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none" />
+          </div>
+
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-orbit-muted">Vídeo (.mp4 / .webm / .m3u8 ou Arquivo Local do Celular)</label>
+            <input
+              id="newEpisodeVideoUrl"
+              type="url"
+              value="${escapeHtmlAttr(state.adminNewEpVideoDataUrl)}"
+              placeholder="https://.../episodio.mp4 (vazio = marca como mídia pendente)"
+              class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none"
+            />
+            <label class="block py-2.5 px-3 rounded-xl bg-orbit-card hover:bg-orbit-border border border-orbit-border text-xs font-bold text-white text-center cursor-pointer transition">
+              <span>${state.adminNewEpVideoFileName ? `Arquivo selecionado: ${escapeHtml(state.adminNewEpVideoFileName)}` : 'Selecionar arquivo de vídeo do celular'}</span>
+              <input type="file" accept="video/*" onchange="handleLocalVideoFileSelect(event)" class="hidden" />
+            </label>
+          </div>
+
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-orbit-muted">Sinopse do episódio</label>
+            <textarea id="newEpisodeSynopsis" rows="2" placeholder="Resumo do episódio..." class="w-full rounded-xl bg-orbit-surface border border-orbit-border px-3 py-2.5 text-sm text-white focus:border-orbit-red focus:outline-none"></textarea>
+          </div>
+
+          <button
+            onclick="submitNewEpisode('${selectedProd.id}')"
+            class="w-full py-3 rounded-xl bg-orbit-red hover:bg-orbit-redDark text-white text-xs sm:text-sm font-black uppercase tracking-wide active:scale-95 transition"
+          >
+            Publicar Episódio
+          </button>
+        </div>
+      `;
+    }
+
+    function handleNewProdUrlInput(val) {
+      state.adminNewProdPosterDataUrl = (val || '').trim();
+    }
+
+    function clearNewProdImage() {
+      state.adminNewProdPosterDataUrl = '';
+      renderCurrentTab();
+    }
+
+    function handleEditPosterUrlInput(val) {
+      state.adminEditPosterDataUrl = (val || '').trim();
+    }
+
+    function handleLocalVideoFileSelect(event) {
+      const file = event?.target?.files?.[0];
+      if (!file) return;
+      const blobUrl = URL.createObjectURL(file);
+      state.adminNewEpVideoDataUrl = blobUrl;
+      state.adminNewEpVideoFileName = file.name;
+      showToast(`Vídeo "${file.name}" vinculado para reprodução!`);
+      renderCurrentTab();
+    }
+
+    function handleImageFileUpload(event, targetMode) {
+      const file = event?.target?.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('Selecione uma imagem válida (JPG, PNG ou WEBP).');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+        if (!dataUrl) return;
+        if (targetMode === 'new_prod') {
+          state.adminNewProdPosterDataUrl = dataUrl;
+        } else if (targetMode === 'edit_poster') {
+          state.adminEditPosterDataUrl = dataUrl;
+        }
+        showToast('Imagem carregada!');
+        renderCurrentTab();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function submitNewProduction() {
+      const title = (document.getElementById('newProdTitle')?.value || '').trim().toUpperCase();
+      const synopsis = (document.getElementById('newProdSynopsis')?.value || '').trim();
+
+      if (!title) {
+        showToast('Informe o título da produção.');
+        return;
+      }
+      if (!synopsis) {
+        showToast('Informe a sinopse da produção.');
+        return;
+      }
+
+      const type = document.getElementById('newProdType')?.value || 'Série';
+      const ageRating = document.getElementById('newProdRating')?.value || '14';
+      const releaseYear = parseInt(document.getElementById('newProdYear')?.value || '2026', 10) || 2026;
+      const studio = ((document.getElementById('newProdStudio')?.value || '').trim() || 'ORBIT STUDIOS').toUpperCase();
+      const rawCats = (document.getElementById('newProdCategories')?.value || '').trim();
+      const categories = rawCats
+        ? rawCats.split(',').map(c => c.trim()).filter(Boolean)
+        : [type === 'Filme' ? 'Ação' : 'Drama', 'ORBIT PLAY'];
+
+      const urlFromField = (document.getElementById('newProdPosterUrl')?.value || '').trim();
+      const posterUrl = state.adminNewProdPosterDataUrl || urlFromField || '';
+
+      const isOriginalOrbit = Boolean(document.getElementById('newProdOriginal')?.checked);
+      const isTrending = Boolean(document.getElementById('newProdTrending')?.checked);
+      const isNewRelease = Boolean(document.getElementById('newProdRelease')?.checked);
+      const isFeaturedBanner = Boolean(document.getElementById('newProdFeatured')?.checked);
+
+      if (isFeaturedBanner) {
+        CATALOG_DATA.forEach(item => { item.isFeaturedBanner = false; });
+      }
+
+      const id = slugifyId(title);
+      CATALOG_DATA.unshift({
+        id,
+        title,
+        type,
+        studio,
+        releaseYear,
+        ageRating,
+        isOriginalOrbit,
+        isFeaturedBanner,
+        isTrending,
+        isNewRelease,
+        categories,
+        durationSummary: type === 'Filme' ? '1h 30min' : '1 Temporada • ~45 min/ep',
+        posterUrl,
+        posterPlaceholder: `CARTAZ PLACEHOLDER\n${title}\n${studio}`,
+        accentGradient: isOriginalOrbit
+          ? 'from-[#A3060E] via-[#2B0609] to-[#090909]'
+          : 'from-[#333333] via-[#171717] to-[#090909]',
+        seasons: [
+          {
+            seasonNumber: 1,
+            title: type === 'Filme' ? 'Filme Completo' : 'Temporada 1',
+            episodes: []
+          }
+        ]
+      });
+
+      state.adminSelectedProdId = id;
+      state.adminNewProdPosterDataUrl = '';
+      persistCatalog();
+      showToast(`"${title}" publicada no catálogo!`);
+      renderCurrentTab();
+    }
+
+    function saveUpdatedPoster(prodId) {
+      const prod = getProductionById(prodId);
+      if (!prod) return;
+      const inputVal = (document.getElementById('editPosterUrlInput')?.value || '').trim();
+      prod.posterUrl = state.adminEditPosterDataUrl || inputVal || '';
+      prod.isTrending = Boolean(document.getElementById('editProdTrending')?.checked);
+      prod.isNewRelease = Boolean(document.getElementById('editProdRelease')?.checked);
+
+      const makeFeatured = Boolean(document.getElementById('editProdFeatured')?.checked);
+      if (makeFeatured) {
+        CATALOG_DATA.forEach(item => { item.isFeaturedBanner = item.id === prod.id; });
+      } else if (prod.isFeaturedBanner && CATALOG_DATA.length > 1) {
+        prod.isFeaturedBanner = false;
+        CATALOG_DATA[0].isFeaturedBanner = true;
+      }
+
+      state.adminEditPosterDataUrl = '';
+      persistCatalog();
+      showToast(`"${prod.title}" atualizada!`);
+      renderCurrentTab();
+    }
+
+    function revertToPlaceholderPoster(prodId) {
+      const prod = getProductionById(prodId);
+      if (!prod) return;
+      prod.posterUrl = '';
+      state.adminEditPosterDataUrl = '';
+      persistCatalog();
+      showToast(`"${prod.title}" voltou ao cartaz placeholder.`);
+      renderCurrentTab();
+    }
+
+    function deleteProduction(prodId) {
+      if (CATALOG_DATA.length <= 1) return;
+      const prod = getProductionById(prodId);
+      if (!prod) return;
+      CATALOG_DATA = CATALOG_DATA.filter(item => item.id !== prodId);
+      if (!CATALOG_DATA.some(item => item.isFeaturedBanner)) {
+        CATALOG_DATA[0].isFeaturedBanner = true;
+      }
+      state.adminSelectedProdId = CATALOG_DATA[0].id;
+      persistCatalog();
+      showToast(`"${prod.title}" removida do catálogo.`);
+      renderCurrentTab();
+    }
+
+    function submitNewSeason(prodId) {
+      const prod = getProductionById(prodId);
+      if (!prod) return;
+
+      const num = parseInt(document.getElementById('newSeasonNumber')?.value || '1', 10);
+      const seasonNum = Number.isFinite(num) && num > 0 ? num : prod.seasons.length + 1;
+      const seasonTitle = ((document.getElementById('newSeasonTitle')?.value || '').trim()) || `Temporada ${seasonNum}`;
+
+      if (prod.seasons.some(s => s.seasonNumber === seasonNum)) {
+        showToast(`A Temporada ${seasonNum} já existe em "${prod.title}".`);
+        return;
+      }
+
+      prod.seasons.push({
+        seasonNumber: seasonNum,
+        title: seasonTitle,
+        episodes: []
+      });
+      prod.seasons.sort((a, b) => a.seasonNumber - b.seasonNumber);
+      refreshDurationSummary(prod);
+      persistCatalog();
+      showToast(`${seasonTitle} adicionada!`);
+      renderCurrentTab();
+    }
+
+    function submitNewEpisode(prodId) {
+      const prod = getProductionById(prodId);
+      if (!prod) return;
+
+      const epTitle = (document.getElementById('newEpisodeTitle')?.value || '').trim();
+      if (!epTitle) {
+        showToast('Informe o título do episódio.');
+        return;
+      }
+
+      const seasonNum = parseInt(document.getElementById('newEpisodeSeasonSelect')?.value || '1', 10) || 1;
+      const epNum = parseInt(document.getElementById('newEpisodeNumber')?.value || '1', 10) || 1;
+      const durationMinutes = parseInt(document.getElementById('newEpisodeDuration')?.value || '45', 10) || 45;
+      const rawVideo = (document.getElementById('newEpisodeVideoUrl')?.value || '').trim();
+      const videoUrl = rawVideo.length > 0 ? rawVideo : null;
+      const synopsis = ((document.getElementById('newEpisodeSynopsis')?.value || '').trim())
+        || `Episódio ${epNum} de ${prod.title}.`;
+
+      let targetSeason = prod.seasons.find(s => s.seasonNumber === seasonNum);
+      if (!targetSeason) {
+        targetSeason = {
+          seasonNumber: seasonNum,
+          title: `Temporada ${seasonNum}`,
+          episodes: []
+        };
+        prod.seasons.push(targetSeason);
+        prod.seasons.sort((a, b) => a.seasonNumber - b.seasonNumber);
+      }
+
+      targetSeason.episodes.push({
+        id: `${prod.id}-t${seasonNum}-e${epNum}-${Date.now().toString().slice(-4)}`,
+        seasonNumber: seasonNum,
+        episodeNumber: epNum,
+        title: epTitle,
+        synopsis,
+        durationMinutes,
+        thumbnailPlaceholder: `PLACEHOLDER T${seasonNum} • EP. ${epNum}`,
+        videoUrl
+      });
+      targetSeason.episodes.sort((a, b) => a.episodeNumber - b.episodeNumber);
+      refreshDurationSummary(prod);
+
+      state.adminNewEpVideoDataUrl = '';
+      state.adminNewEpVideoFileName = '';
+      persistCatalog();
+      showToast(`Episódio "${epTitle}" adicionado!`);
+      renderCurrentTab();
+    }
+
+    function restoreDefaultCatalog() {
+      CATALOG_DATA = cloneCatalog(INITIAL_CATALOG_DATA);
+      state.adminSelectedProdId = CATALOG_DATA[0]?.id || 'entre-nos';
+      state.adminNewProdPosterDataUrl = '';
+      state.adminEditPosterDataUrl = '';
+      persistCatalog();
+      showToast('Catálogo inicial padrão restaurado.');
+      renderCurrentTab();
+    }
+
+    function exportUpdatedHtmlFile() {
+      try {
+        let fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const startMarker = 'const INITIAL_CATALOG_DATA = [';
+        const endMarker = '// =========================================================================\n    // 3. PERSISTÊNCIA LOCAL';
+
+        const startIdx = fullHtml.indexOf(startMarker);
+        const endIdx = fullHtml.indexOf(endMarker);
+
+        if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
+          showToast('Não foi possível exportar o HTML atualizado.');
+          return;
+        }
+
+        const serializedCatalog = JSON.stringify(CATALOG_DATA, null, 6);
+        const updatedBlock = `${startMarker}\n      ${serializedCatalog.split('\n').join('\n      ')}\n    ];\n\n    `;
+
+        fullHtml = fullHtml.slice(0, startIdx) + updatedBlock + fullHtml.slice(endIdx);
+        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+        triggerBlobDownload(blob, 'orbit-play.html');
+        showToast('Arquivo "orbit-play.html" atualizado baixado!');
+      } catch (err) {
+        showToast('Erro ao gerar o arquivo HTML atualizado.');
+      }
+    }
+
+    function openJsonModal() {
+      document.getElementById('jsonExportTextarea').value = JSON.stringify(CATALOG_DATA, null, 2);
+      document.getElementById('jsonExportModal').classList.remove('hidden');
+    }
+
+    function closeJsonModal() {
+      document.getElementById('jsonExportModal').classList.add('hidden');
+    }
+
+    function copyJsonFromModal() {
+      const textarea = document.getElementById('jsonExportTextarea');
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('JSON copiado!');
+      } catch (e) {
+        showToast('Copie o texto manualmente.');
+      }
+    }
+
+    function downloadJsonCatalog() {
+      const blob = new Blob([JSON.stringify(CATALOG_DATA, null, 2)], { type: 'application/json;charset=utf-8' });
+      triggerBlobDownload(blob, 'orbit-play-catalogo.json');
+      showToast('Backup JSON baixado.');
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    // Preferências & ações de perfil
+    function saveActiveProfileName() {
+      const input = document.getElementById('profileNameInput');
+      const cleaned = (input?.value || '').trim();
+      if (!cleaned) {
+        showToast('Informe um nome válido.');
+        return;
+      }
+      const prof = getActiveProfile();
+      prof.name = cleaned;
+      persistProfiles();
+      updateHeaderProfileBadge();
+      showToast('Nome do perfil atualizado!');
+      renderCurrentTab();
+    }
+
+    function deleteCurrentProfile() {
+      if (state.profiles.length <= 1) return;
+      const currentId = getActiveProfile().id;
+      const removedName = getActiveProfile().name;
+      state.profiles = state.profiles.filter(p => p.id !== currentId);
+      delete state.profileDataMap[currentId];
+      state.activeProfileId = state.profiles[0].id;
+      persistProfiles();
+      updateHeaderProfileBadge();
+      showToast(`Perfil "${removedName}" excluído.`);
+      openProfileGate();
+    }
+
+    function toggleAutoplayPref() {
+      state.autoplayNext = !state.autoplayNext;
+      persistGlobalPreferences();
+      showToast(state.autoplayNext ? 'Reprodução automática ativada.' : 'Reprodução automática desativada.');
+      renderCurrentTab();
+    }
+
+    function toggleWifiHdPref() {
+      state.wifiOnlyHd = !state.wifiOnlyHd;
+      persistGlobalPreferences();
+      showToast(state.wifiOnlyHd ? 'HD apenas no Wi-Fi ativado.' : 'HD apenas no Wi-Fi desativado.');
+      renderCurrentTab();
+    }
+
+    function clearContinueWatching() {
+      const bucket = getActiveProfileBucket();
+      bucket.continueWatching = {};
+      persistProfiles();
+      showToast('Histórico "Continue assistindo" limpo.');
+      renderCurrentTab();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeHtmlAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    // =========================================================================
+    // 13. INICIALIZAÇÃO DO APLICATIVO
+    // =========================================================================
+    updateHeaderProfileBadge();
+    updateNavHighlight();
+    renderCurrentTab();
+    renderProfileGate();
+  </script>
+</body>
+</html>
